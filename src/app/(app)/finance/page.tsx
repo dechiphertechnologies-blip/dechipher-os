@@ -113,7 +113,7 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
 
       {tab === "claims" && await (async () => {
         const { data: claims } = await supabase.from("expense_claims")
-          .select("id,code,title,category,amount,spent_on,status,description,receipt_path,decision_note,paid_at,paid_reference,created_at,employee_id,employee:employees!expense_claims_employee_id_fkey(first_name,last_name),project:projects(name),decider:employees!expense_claims_decided_by_fkey(first_name,last_name)")
+          .select("id,code,title,category,amount,spent_on,status,description,receipt_path,decision_note,paid_at,paid_reference,bank_name,bank_account_no,bank_account_name,created_at,employee_id,employee:employees!expense_claims_employee_id_fkey(first_name,last_name),project:projects(name),decider:employees!expense_claims_decided_by_fkey(first_name,last_name)")
           .order("created_at", { ascending: false }).limit(200);
         const list = claims ?? [];
         const groups: [string, string, typeof list][] = [
@@ -138,6 +138,12 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
                             <div className="flex items-center gap-2"><b className="tabular-nums">{money(Number(c.amount))}</b><Badge tone={st.tone}>{st.label}</Badge></div>
                           </div>
                           {c.description && <p className="text-[12.5px] text-ink-2">{c.description}</p>}
+                          {c.bank_account_no ? (
+                            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-surface px-3 py-2 text-[12.5px]">
+                              <span className="text-muted">Pay into</span><b className="text-ink">{c.bank_name}</b>
+                              <span className="font-mono tabular-nums text-ink">{c.bank_account_no}</span><span className="text-ink-2">{c.bank_account_name}</span>
+                            </p>
+                          ) : c.status !== "paid" && c.status !== "rejected" && <p className="text-[12px] text-amber-700">No account given (claim made before account details were required). Ask the claimant before paying.</p>}
                           <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted">
                             {c.receipt_path ? <ReceiptLink kind="claim" id={c.id} /> : <span className="text-amber-700">No receipt attached</span>}
                             {c.decision_note && <span>Note: {c.decision_note}</span>}

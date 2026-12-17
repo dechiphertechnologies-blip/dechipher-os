@@ -7,6 +7,7 @@ import { recordTransaction, deleteTransaction, submitClaim, withdrawClaim, decid
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES, CLAIM_CATEGORIES, MAX_RECEIPT_MB, safeFileName } from "@/lib/finance";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { NG_BANKS } from "@/lib/ng";
 
 type Project = { id: string; name: string };
 const lagosToday = () => new Date(Date.now() + 3600000).toISOString().slice(0, 10);
@@ -76,22 +77,29 @@ export function DeleteEntry({ id }: { id: string }) {
     onClick={() => confirm("Remove this entry from the ledger? It will be noted in the audit log.") && start(async () => { const r = await deleteTransaction(id); if (!r.ok) alert(r.error); router.refresh(); })}><Trash2 className="size-3.5" /></button>;
 }
 
-export function ClaimForm({ me, projects }: { me: string; projects: Project[] }) {
+export type ClaimBank = { bank_name: string | null; bank_account_no: string | null; bank_account_name: string | null };
+
+export function ClaimForm({ me, projects, bank }: { me: string; projects: Project[]; bank: ClaimBank | null }) {
   const router = useRouter();
   const [title, setTitle] = useState(""), [category, setCategory] = useState<string>(CLAIM_CATEGORIES[0]), [amount, setAmount] = useState("");
   const [spentOn, setSpentOn] = useState(lagosToday()), [projectId, setProjectId] = useState(""), [description, setDescription] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [bankName, setBankName] = useState(bank?.bank_name ?? ""), [accountNo, setAccountNo] = useState(bank?.bank_account_no ?? ""), [accountName, setAccountName] = useState(bank?.bank_account_name ?? "");
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const banks = bankName && !(NG_BANKS as readonly string[]).includes(bankName) ? [bankName, ...NG_BANKS] : NG_BANKS;
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setMsg(null);
     const amt = toAmount(amount);
     if (!amt) return setMsg({ ok: false, t: "Enter the amount you spent" });
+    if (!bankName) return setMsg({ ok: false, t: "Choose the bank to be paid into" });
+    if (!/^[0-9]{10}$/.test(accountNo)) return setMsg({ ok: false, t: "Account number must be 10 digits" });
+    if (accountName.trim().length < 2) return setMsg({ ok: false, t: "Enter the account name" });
     if (!file && !confirm("Submit without a receipt? Finance may ask for one before paying.")) return;
     setBusy(true);
     const up = await uploadReceipt(file, `claims/${me}`);
     if (!up.ok) { setBusy(false); return setMsg({ ok: false, t: up.error }); }
-    const r = await submitClaim({ title, category, amount: amt, spentOn, projectId: projectId || null, description: description || null, receipt: up.receipt });
+    const r = await submitClaim({ title, category, amount: amt, spentOn, projectId: projectId || null, description: description || null, receipt: up.receipt, bankName, bankAccountNo: accountNo, bankAccountName: accountName });
     setBusy(false);
     if (!r.ok) return setMsg({ ok: false, t: r.error ?? "Could not submit" });
     setMsg({ ok: true, t: "Submitted. Finance has been notified." }); setTitle(""); setAmount(""); setDescription(""); setFile(null); (e.target as HTMLFormElement).reset(); router.refresh();
@@ -106,6 +114,13 @@ export function ClaimForm({ me, projects }: { me: string; projects: Project[] })
       <Field label="Category"><Select value={category} onChange={(e) => setCategory(e.target.value)}>{CLAIM_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
       <Field label="Project (if it was for one)"><Select value={projectId} onChange={(e) => setProjectId(e.target.value)}><option value="">Not for a project</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
       <Field label={`Receipt (photo or PDF, up to ${MAX_RECEIPT_MB} MB)`}><Input type="file" accept="image/*,application/pdf" capture="environment" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
+      <fieldset className="grid gap-2 rounded-md border border-line p-3">
+        <legend className="px-1 text-[12px] font-medium text-ink">Pay me into</legend>
+        <Field label="Bank" required><Select value={bankName} onChange={(e) => setBankName(e.target.value)}><option value="" disabled>Select your bank…</option>{banks.map((b) => <option key={b}>{b}</option>)}</Select></Field>
+        <Field label="Account number" required><Input value={accountNo} onChange={(e) => setAccountNo(e.target.value.replace(/\D/g, "").slice(0, 10))} inputMode="numeric" placeholder="10 digits" /></Field>
+        <Field label="Account name" required><Input value={accountName} onChange={(e) => setAccountName(e.target.value)} placeholder="Name on the account" /></Field>
+        {bank?.bank_account_no && <p className="text-[11.5px] text-muted">Filled in from your last claim or payroll details. Change it if you want this claim paid elsewhere.</p>}
+      </fieldset>
       <Field label="Note for Finance (optional)"><Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Anything they should know" /></Field>
       <div className="flex items-center gap-3">
         <Button type="submit" variant="accent" disabled={busy}>{busy ? "Submitting…" : "Submit claim"}</Button>

@@ -61,6 +61,9 @@ const ClaimSchema = z.object({
   projectId: uuid.nullable(),
   description: z.string().trim().max(2000).nullable().transform((v) => v || null),
   receipt: receipt(/^claims\/[0-9a-f-]{36}\//),
+  bankName: z.string().trim().min(2, "Choose the bank to be paid into").max(80),
+  bankAccountNo: z.string().trim().regex(/^[0-9]{10}$/, "Account number must be 10 digits"),
+  bankAccountName: z.string().trim().min(2, "Enter the account name").max(120),
 });
 
 export async function submitClaim(input: z.input<typeof ClaimSchema>): Promise<R> {
@@ -74,6 +77,7 @@ export async function submitClaim(input: z.input<typeof ClaimSchema>): Promise<R
   const { error } = await supabase.from("expense_claims").insert({
     title: d.title, category: d.category, amount: d.amount, spent_on: d.spentOn, project_id: d.projectId, description: d.description,
     receipt_path: d.receipt?.path ?? null, receipt_name: d.receipt?.name ?? null,
+    bank_name: d.bankName, bank_account_no: d.bankAccountNo, bank_account_name: d.bankAccountName,
   });
   if (error) {
     if (d.receipt) await supabase.storage.from("finance-files").remove([d.receipt.path]);

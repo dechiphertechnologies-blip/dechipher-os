@@ -173,7 +173,7 @@ Dechipher does not run a public website, so there is no website enquiry form.
 - **Finance** (Finance, CFO, CEO): Overview (this month, year to date, client funds held), Ledger (filters, receipts, CSV), Expense claims queue, and Project budgets (budget vs spending, client funds paid in / earned / held).
 - Entries created automatically (client funds earned or reversed, retainers, payroll, pension, paid claims) are **locked**: they can't be edited or deleted, only given a reference or receipt. Corrections are new entries.
 - Manual entries (rent, data, equipment, venture remittances…) are recorded by Finance with an optional receipt and bank reference.
-- **Expense claims** (everyone): submit amount, date, category, project and a receipt photo → Finance approves or declines (a reason is required; nobody can approve their own claim) → Finance marks it paid with the transfer reference, which books it in the ledger. The claimant is notified at each step.
+- **Expense claims** (everyone): submit amount, date, category, project, a receipt photo and the **bank account to be paid into** (bank, 10-digit account number, account name; required, pre-filled from their last claim or payroll details) → Finance approves or declines (a reason is required; nobody can approve their own claim) → Finance sees the account on the claim and marks it paid with the transfer reference, which books it in the ledger. The claimant is notified at each step.
 - Receipts are private: only Finance and the person who claimed can open them.
 
 ## Work Tool playbooks
