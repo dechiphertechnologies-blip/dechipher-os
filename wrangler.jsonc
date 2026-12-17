@@ -1,0 +1,13 @@
+// Cloudflare Workers hosting for DECHIPHER OS (built with OpenNext: npm run cf:build, deployed with npm run cf:deploy).
+// Secrets (Supabase service key, Anthropic key, Gmail app password) are set with `wrangler secret put`, never here.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dechipher-os",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "dechipher-os" }],
+  "observability": { "enabled": true },
+  "vars": { "APP_TIMEZONE": "Africa/Lagos", "NEXT_PUBLIC_SITE_URL": "https://dechipher-os.dechipher.workers.dev" }
+}

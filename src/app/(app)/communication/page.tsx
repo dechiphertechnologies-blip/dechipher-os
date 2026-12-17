@@ -1,0 +1,36 @@
+import { requireSession } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { ChatApp, type Conversation, type ChatMessage, type Person } from "@/components/communication/chat-app";
+
+export const metadata = { title: "Communication" };
+
+export default async function Communication({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
+  const s = await requireSession();
+  const { c } = await searchParams;
+  const supabase = await createClient();
+  await supabase.rpc("ensure_channels");
+  const [{ data: convs }, { data: people }] = await Promise.all([
+    supabase.rpc("my_conversations"),
+    supabase.from("employees").select("id,first_name,last_name,job_title,avatar_url, department:departments!employees_department_id_fkey(name)").eq("company_id", s.company.id).neq("employment_status", "exited").order("first_name"),
+  ]);
+  const list = (convs ?? []) as Conversation[];
+  const active = c && /^[0-9a-f-]{36}$/.test(c) ? list.find((x) => x.id === c) ?? null : null;
+
+  let messages: ChatMessage[] = [];
+  let members: string[] = [];
+  if (active) {
+    const [{ data: msgs }, { data: mem }] = await Promise.all([
+      supabase.from("messages").select("id,conversation_id,sender_id,body,created_at,edited_at,deleted_at").eq("conversation_id", active.id).order("created_at", { ascending: false }).limit(80),
+      supabase.from("conversation_members").select("employee_id").eq("conversation_id", active.id),
+    ]);
+    messages = ((msgs ?? []) as ChatMessage[]).reverse();
+    members = (mem ?? []).map((m) => m.employee_id);
+    await supabase.rpc("mark_conversation_read", { p_conv: active.id });
+  }
+  const directory: Person[] = (people ?? []).map((p) => ({
+    id: p.id, name: `${p.first_name} ${p.last_name}`, first_name: p.first_name, job_title: p.job_title, avatar_url: p.avatar_url,
+    department: (p.department as unknown as { name: string } | null)?.name ?? null,
+  }));
+
+  return <ChatApp me={s.employee.id} conversations={list} active={active} initialMessages={messages} members={members} people={directory} />;
+}

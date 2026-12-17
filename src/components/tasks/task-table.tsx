@@ -1,0 +1,42 @@
+import Link from "next/link";
+import { ListTree } from "lucide-react";
+import { Table, THead, TH, TR, TD } from "@/components/ui/table";
+import { StatusBadge, PriorityBadge } from "@/components/ui/badge";
+import { Avatar } from "@/components/ui/avatar";
+import { date, fullName, isOverdue } from "@/lib/format";
+import { STATUS_COLUMNS, type PersonOpt, type TaskItem } from "./types";
+
+export function TaskTable({ tasks, people, hrefFor, showProject, milestones }: {
+  tasks: TaskItem[]; people: PersonOpt[]; hrefFor: (t: TaskItem) => string; showProject?: boolean; milestones?: Map<string, string>;
+}) {
+  const pm = new Map(people.map((p) => [p.id, p]));
+  const order = Object.fromEntries(STATUS_COLUMNS.map((c, i) => [c.key, i]));
+  const sorted = [...tasks].sort((a, b) => order[a.status] - order[b.status] || (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
+  return (
+    <Table>
+      <THead><tr><TH>Task</TH>{showProject && <TH>Project</TH>}{milestones && <TH>Milestone</TH>}<TH>Assignee</TH><TH>Status</TH><TH>Priority</TH><TH>Due</TH></tr></THead>
+      <tbody>
+        {sorted.map((t) => {
+          const a = t.assignee_id ? pm.get(t.assignee_id) : null;
+          const late = isOverdue(t.due_date, t.status === "done");
+          return (
+            <TR key={t.id}>
+              <TD className="max-w-[380px]">
+                <Link href={hrefFor(t)} scroll={false} className="flex items-center gap-2 font-medium text-ink hover:text-navy-700">
+                  <span className={t.status === "done" ? "truncate text-muted line-through" : "truncate"}>{t.title}</span>
+                  {(t.sub_total ?? 0) > 0 && <span className="flex shrink-0 items-center gap-0.5 text-[11px] font-normal text-muted"><ListTree className="size-3" />{t.sub_done}/{t.sub_total}</span>}
+                </Link>
+              </TD>
+              {showProject && <TD className="max-w-[200px] truncate text-ink-2">{t.project_name ?? <span className="text-muted">Personal</span>}</TD>}
+              {milestones && <TD className="text-ink-2">{t.milestone_id ? milestones.get(t.milestone_id) : <span className="text-muted">—</span>}</TD>}
+              <TD>{a ? <span className="flex items-center gap-1.5 whitespace-nowrap"><Avatar person={a} size="xs" className="ring-0" />{fullName(a)}</span> : <span className="text-muted">Unassigned</span>}</TD>
+              <TD><StatusBadge status={t.status} /></TD>
+              <TD><PriorityBadge priority={t.priority} /></TD>
+              <TD className={late ? "whitespace-nowrap font-medium text-brand-red" : "whitespace-nowrap text-ink-2"}>{date(t.due_date)}</TD>
+            </TR>
+          );
+        })}
+      </tbody>
+    </Table>
+  );
+}

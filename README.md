@@ -1,1 +1,104 @@
-# dechipher-os
+# DECHIPHER OS
+
+> One company. One operating system. Complete operational visibility.
+
+Dechipher's internal business operating system for projects, people, finance, approvals and collaboration, all on one secure data model.
+
+**Stack:** Next.js 15 (App Router, TypeScript) · Tailwind CSS v4 · shadcn-style Radix components · Supabase (Postgres 17, Auth, Realtime, Storage) · Recharts · Zod
+
+Read **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** and **[docs/OPERATING-MODEL.md](docs/OPERATING-MODEL.md)** first. It documents the schema, the roles, the permission model and the delivery phases.
+
+![Executive dashboard](docs/screenshots/executive-dashboard.png)
+
+## What's in this release (Phase 1: Foundation)
+
+| Area | Working features |
+|---|---|
+| **Auth** | Email/password sign-in, session refresh middleware, sign-out, password change. Exited staff are blocked automatically. |
+| **Executive dashboard** | Active projects, completion, overdue tasks, cash position, outstanding invoices, payroll obligation, income/expense chart, pending approvals (approve/reject), portfolio, departmental performance, meetings, headcount and announcements. |
+| **My Workspace** | My tasks, overdue items, my projects, meetings, notifications, reporting line. |
+| **Projects** | List with filters; create/edit with client, department, manager, dates, budget and contract value; board (drag and drop), list, timeline (Gantt), milestones, team management; delete for admins. |
+| **Tasks** | Tasks and subtasks, personal or project tasks, and a task drawer where every field saves. List, board and calendar views. |
+| **HR** | Employee directory, profiles, create/edit, reporting lines, login provisioning and password reset, offboarding (disables login), compensation (payroll-restricted). |
+| **Administration** | Departments with heads and hierarchy, role/permission matrix with custom roles, a database-written audit log and company settings. |
+| **Notifications** | Live (Supabase Realtime) bell, notification centre, company announcements. Triggers cover assignments, project membership, approvals and meeting invites. |
+| **Engagements** | Each project is tagged as own venture, partnership, client delivery or internal, and as pitched, inbound or internal. Dechipher's real portfolio loads via `scripts/seed-portfolio.mjs`. |
+| **Client funds and portal** | Payments become the client's visible balance, each completed deliverable draws down its allocation (booked as Dechipher revenue), and the ledger can't be edited. Clients get a portal with progress, results, updates and transactions, plus the right to end the engagement with a refund of the unused balance. |
+| **Claude briefs** | Pipeline & Briefs: the CEO's notes become a branded Proposal (pitched), Scope & Quote (inbound) or Internal Brief, drafted by Claude (`claude-opus-5-5`, Message Batches) and revisable. One click turns a brief into a funded project. |
+| **HR onboarding** | Invitation links and a five-step self-setup wizard. Personal and bank details are private. |
+| **Navigation** | Collapsible sidebar filtered by permission, ⌘K global search (respects RLS), quick-create menu, mobile drawer. |
+
+Finance, Payroll, Communication, Meetings, Documents, Contracts, CRM, R&D, Operations and Reports appear in the sidebar only for authorised roles. They open a roadmap page; their tables (ledger, invoices, compensation, meetings, approvals) already exist and feed the dashboard.
+
+## Security model (summary)
+
+- **Row-Level Security on every table.** The app always queries as the signed-in user, so the database decides what each person can see.
+- Confidential data lives in separate, stricter tables: `employee_compensation`, `project_financials`, `finance_transactions`, `invoices` and `audit_logs`.
+- Database triggers block privilege escalation. You cannot change your own role, only a Super Admin can grant Super Admin or edit executive roles, and reporting-line cycles are rejected.
+- The service-role key is used only server-side to create Auth logins, and only after the caller's permission is checked.
+- Every change to sensitive records is written to `audit_logs` by a trigger.
+
+## Running locally
+
+Requires Node 20+ and Docker.
+
+```bash
+npm install
+```
+
+```bash
+npm run db:start
+```
+
+```bash
+npm run db:reset
+```
+
+Copy `.env.example` to `.env.local` and fill it in with the values that `supabase start` prints (API URL, anon key, service role key).
+
+```bash
+npm run seed:demo
+```
+
+```bash
+npm run dev
+```
+
+The demo seed creates 17 fictional employees, 7 projects, tasks, finances and meetings, all flagged `is_demo`. **Every demo account uses the password `Dechipher#2026`**, for example `daniel.mensah@dechipher.demo` (CEO) and `kofi.owusu@dechipher.demo` (Developer). The script refuses to run unless `DEMO_SEED=yes`.
+
+## Connecting Claude
+
+1. Create an API key at console.anthropic.com (Settings → API keys).
+2. In Netlify, go to Site configuration → Environment variables and add `ANTHROPIC_API_KEY`.
+3. Redeploy.
+
+Drafts run through the Message Batches API at half price. They usually finish in minutes and are collected when anyone opens Pipeline & Briefs.
+
+## Production setup
+
+1. Create a Supabase project and link it with `npx supabase link --project-ref <ref>`.
+2. Apply the schema with `npx supabase db push`.
+3. Create the first administrator:
+   ```bash
+   node scripts/create-admin.mjs admin@yourdomain.com 'a-long-password' First Last
+   ```
+4. Set the env vars from `.env.example` (`NEXT_PUBLIC_APP_ENV=production`) on your host (for example Vercel) and deploy.
+5. In Supabase, turn off public sign-ups (Auth → Providers), because staff accounts are created by HR. Enable point-in-time recovery or scheduled backups.
+
+## Tests
+
+```bash
+npm run test:rls
+```
+
+This runs 25 database access checks against the seeded data: visibility per role, escalation guards, the approval workflow and confidentiality.
+
+```bash
+npm run test:e2e
+```
+
+This runs 25 browser journeys against a running build on a freshly seeded database: sign-in, approvals, project and task creation, drag and drop, subtasks, search, the audit log, role restrictions, realtime notifications, HR onboarding with a login, sign-out and mobile layout.
+
+## Brand
+
+The palette comes from the Dechipher logo: navy `#12225D` (primary), orange `#E07A1F` (accent) and red `#D0161C` (signal). Type is Montserrat for brand and headings and Inter for the interface. The hexagon mark is a vector component (`src/components/brand/logo.tsx`, also in `public/brand/`). Chart series colours were checked with a colour-blindness validator.

@@ -1,0 +1,14 @@
+export type TaskItem = {
+  id: string; title: string; description: string | null; status: "todo" | "in_progress" | "review" | "blocked" | "done";
+  priority: "low" | "medium" | "high" | "critical"; due_date: string | null; assignee_id: string | null; milestone_id: string | null;
+  project_id: string | null; parent_id: string | null; position: number; start_date?: string | null; sub_total?: number; sub_done?: number;
+  project_name?: string | null;
+};
+export type PersonOpt = { id: string; first_name: string; last_name: string; job_title?: string | null };
+export const STATUS_COLUMNS: { key: TaskItem["status"]; label: string; accent: string }[] = [
+  { key: "todo", label: "To do", accent: "bg-slate-400" },
+  { key: "in_progress", label: "In progress", accent: "bg-info" },
+  { key: "review", label: "In review", accent: "bg-brand-orange" },
+  { key: "blocked", label: "Blocked", accent: "bg-brand-red" },
+  { key: "done", label: "Done", accent: "bg-success" },
+];
