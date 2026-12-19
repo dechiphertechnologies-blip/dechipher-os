@@ -1931,19 +1931,51 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
-                },"tasks": {
+                },"task_updates": {
                   Row: {
-                    "assignee_id": string | null,"completed_at": string | null,"created_at": string,"description": string | null,"due_date": string | null,"id": string,"is_demo": boolean,"milestone_id": string | null,"parent_id": string | null,"position": number,"priority": Database["public"]['Enums']["priority_level"],"project_id": string | null,"reporter_id": string | null,"start_date": string | null,"status": Database["public"]['Enums']["task_status"],"title": string,"updated_at": string
+                    "author_id": string | null,"body": string | null,"created_at": string,"file_name": string | null,"file_path": string | null,"id": string,"kind": string,"task_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "assignee_id"?: string | null,"completed_at"?: string | null,"created_at"?: string,"description"?: string | null,"due_date"?: string | null,"id"?: string,"is_demo"?: boolean,"milestone_id"?: string | null,"parent_id"?: string | null,"position"?: number,"priority"?: Database["public"]['Enums']["priority_level"],"project_id"?: string | null,"reporter_id"?: string | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["task_status"],"title": string,"updated_at"?: string
+                    "author_id"?: string | null,"body"?: string | null,"created_at"?: string,"file_name"?: string | null,"file_path"?: string | null,"id"?: string,"kind"?: string,"task_id": string
                   }
                   Update: {
-                    "assignee_id"?: string | null,"completed_at"?: string | null,"created_at"?: string,"description"?: string | null,"due_date"?: string | null,"id"?: string,"is_demo"?: boolean,"milestone_id"?: string | null,"parent_id"?: string | null,"position"?: number,"priority"?: Database["public"]['Enums']["priority_level"],"project_id"?: string | null,"reporter_id"?: string | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["task_status"],"title"?: string,"updated_at"?: string
+                    "author_id"?: string | null,"body"?: string | null,"created_at"?: string,"file_name"?: string | null,"file_path"?: string | null,"id"?: string,"kind"?: string,"task_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "task_updates_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "task_updates_task_id_fkey"
+      columns: ["task_id"]
+isOneToOne: false
+      referencedRelation: "tasks"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tasks": {
+                  Row: {
+                    "assignee_id": string | null,"completed_at": string | null,"created_at": string,"department_id": string | null,"description": string | null,"due_date": string | null,"id": string,"is_demo": boolean,"milestone_id": string | null,"parent_id": string | null,"position": number,"priority": Database["public"]['Enums']["priority_level"],"project_id": string | null,"reporter_id": string | null,"start_date": string | null,"status": Database["public"]['Enums']["task_status"],"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assignee_id"?: string | null,"completed_at"?: string | null,"created_at"?: string,"department_id"?: string | null,"description"?: string | null,"due_date"?: string | null,"id"?: string,"is_demo"?: boolean,"milestone_id"?: string | null,"parent_id"?: string | null,"position"?: number,"priority"?: Database["public"]['Enums']["priority_level"],"project_id"?: string | null,"reporter_id"?: string | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["task_status"],"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "assignee_id"?: string | null,"completed_at"?: string | null,"created_at"?: string,"department_id"?: string | null,"description"?: string | null,"due_date"?: string | null,"id"?: string,"is_demo"?: boolean,"milestone_id"?: string | null,"parent_id"?: string | null,"position"?: number,"priority"?: Database["public"]['Enums']["priority_level"],"project_id"?: string | null,"reporter_id"?: string | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["task_status"],"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tasks_department_id_fkey"
+      columns: ["department_id"]
+isOneToOne: false
+      referencedRelation: "departments"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "tasks_assignee_id_fkey"
       columns: ["assignee_id"]
 isOneToOne: false
@@ -2404,6 +2436,18 @@ isOneToOne: false
                            },
 "staff_relations_todo":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"submit_task":
+{ Args: { "p_file_name"?: string,"p_file_path"?: string,"p_note": string,"p_task": string }; Returns: string
+                           },
+"review_task":
+{ Args: { "p_approve": boolean,"p_note"?: string,"p_task": string }; Returns: undefined
+                           },
+"can_work_on_task":
+{ Args: { "p_task": string }; Returns: boolean
+                           },
+"can_approve_task":
+{ Args: { "p_task": string }; Returns: boolean
                            },
 "submit_ops_request":
 { Args: { "p_amount"?: number,"p_category": string,"p_details": string,"p_needed_by"?: string,"p_priority"?: string,"p_project"?: string,"p_title": string }; Returns: string

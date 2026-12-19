@@ -11,17 +11,20 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { date, fullName } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { STATUS_COLUMNS, type PersonOpt, type TaskItem } from "./types";
+import { STATUS_COLUMNS, type DepartmentOpt, type PersonOpt, type TaskItem, type TaskUpdate } from "./types";
+import { TaskActivity } from "./task-activity";
 
 export type TaskDetailData = TaskItem & {
   created_at: string; updated_at: string; completed_at: string | null; created_ago: string; updated_ago: string;
-  reporter: PersonOpt | null; project: { id: string; name: string } | null;
+  reporter: PersonOpt | null; project: { id: string; name: string } | null; department: DepartmentOpt | null;
+  updates: TaskUpdate[]; can_approve: boolean;
   subtasks: { id: string; title: string; status: TaskItem["status"]; assignee_id: string | null }[];
 };
 
 /** Task drawer, opened with ?task=<id>. Every field saves to the database. */
-export function TaskDetail({ task, people, milestones, canDelete }: {
+export function TaskDetail({ task, people, milestones, canDelete, departments, viewerId }: {
   task: TaskDetailData; people: PersonOpt[]; milestones: { id: string; title: string }[]; canDelete: boolean;
+  departments?: DepartmentOpt[]; viewerId?: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -110,6 +113,9 @@ export function TaskDetail({ task, people, milestones, canDelete }: {
               </div>
             )}
             {error && <p className="rounded-md bg-brand-red-50 px-3 py-2 text-[12.5px] text-brand-red">{error}</p>}
+            <div className="border-t border-line pt-4">
+              <TaskActivity task={task} viewerId={viewerId} />
+            </div>
           </div>
 
           <aside className="flex flex-col gap-3.5 rounded-md bg-surface p-3">
@@ -124,6 +130,20 @@ export function TaskDetail({ task, people, milestones, canDelete }: {
                 {people.map((p) => <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>)}
               </Select>
             </Field>
+            <div className="text-[12px] leading-5">
+              <div className="font-medium text-ink-2">Given by</div>
+              <div className="text-ink">{task.reporter ? fullName(task.reporter) : "—"}</div>
+            </div>
+            {departments && departments.length > 0 ? (
+              <Field label="From department">
+                <Select value={task.department_id ?? ""} onChange={(e) => save({ department_id: e.target.value || null })}>
+                  <option value="">Not set</option>
+                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </Select>
+              </Field>
+            ) : task.department && (
+              <div className="text-[12px] leading-5"><div className="font-medium text-ink-2">From department</div><div className="text-ink">{task.department.name}</div></div>
+            )}
             <Field label="Priority">
               <Select value={task.priority} onChange={(e) => save({ priority: e.target.value as TaskItem["priority"] })}>
                 <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option>

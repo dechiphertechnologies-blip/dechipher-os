@@ -162,7 +162,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       {isMember && <TaskCreateDialog people={assignable} projectId={id} milestones={msWithCounts} />}
       {detail && detail.project?.id === id && (
-        <TaskDetail task={detail} people={assignable} milestones={msWithCounts} canDelete={!!canManage} />
+        <TaskDetail task={detail} people={assignable} milestones={msWithCounts} canDelete={!!canManage} viewerId={s.employee.id} />
       )}
     </>
   );

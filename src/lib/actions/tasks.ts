@@ -18,6 +18,7 @@ const CreateSchema = z.object({
   milestone_id: uuidOrNull,
   parent_id: uuidOrNull,
   assignee_id: uuidOrNull,
+  department_id: uuidOrNull,
   status: STATUS.default("todo"),
   priority: PRIORITY.default("medium"),
   due_date: dateOrNull,
@@ -46,6 +47,7 @@ const UpdateSchema = z.object({
   priority: PRIORITY.optional(),
   assignee_id: z.string().uuid().nullable().optional(),
   milestone_id: z.string().uuid().nullable().optional(),
+  department_id: z.string().uuid().nullable().optional(),
   due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   position: z.number().optional(),
 });
@@ -69,6 +71,71 @@ export async function deleteTask(id: string) {
   const { data, error } = await supabase.from("tasks").delete().eq("id", id).select("id");
   if (error) return { ok: false, error: dbError(error) };
   if (!data?.length) return { ok: false, error: "Only the project manager (or the creator of a personal task) can delete it." };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+const filePath = (taskId: string) => z.string().min(20).max(400).refine((p) => p.startsWith(`${taskId}/`), "That file belongs to another task");
+
+/** A comment on the task, optionally with a file already uploaded to task-files/<task id>/... */
+export async function addTaskComment(taskId: string, body: string, file?: { path: string; name: string } | null) {
+  const s = await requireSession();
+  if (!z.string().uuid().safeParse(taskId).success) return { ok: false, error: "Invalid task" };
+  const text = body.trim();
+  if (!text && !file) return { ok: false, error: "Write a comment or attach a file" };
+  if (text.length > 4000) return { ok: false, error: "Comments can be up to 4,000 characters" };
+  if (file && !filePath(taskId).safeParse(file.path).success) return { ok: false, error: "That file belongs to another task" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("task_updates").insert({
+    task_id: taskId, author_id: s.employee.id, kind: "comment", body: text || null,
+    file_path: file?.path ?? null, file_name: file?.name.slice(0, 255) ?? null,
+  });
+  if (error) {
+    if (file) await supabase.storage.from("task-files").remove([file.path]);
+    return { ok: false, error: dbError(error) };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** The assignee reports the work done. Returns the new status: "review" when someone else must approve it. */
+export async function submitTask(taskId: string, note: string, file?: { path: string; name: string } | null) {
+  await requireSession();
+  if (!z.string().uuid().safeParse(taskId).success) return { ok: false, error: "Invalid task" };
+  if (note.trim().length < 2) return { ok: false, error: "Say what was done" };
+  if (file && !filePath(taskId).safeParse(file.path).success) return { ok: false, error: "That file belongs to another task" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("submit_task", {
+    p_task: taskId, p_note: note.trim().slice(0, 4000), p_file_path: file?.path, p_file_name: file?.name.slice(0, 255),
+  });
+  if (error) {
+    if (file) await supabase.storage.from("task-files").remove([file.path]);
+    return { ok: false, error: dbError(error) };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, status: data as string };
+}
+
+/** The task giver (or project manager) approves the work, or sends it back with a note. */
+export async function reviewTask(taskId: string, approve: boolean, note: string) {
+  await requireSession();
+  if (!z.string().uuid().safeParse(taskId).success) return { ok: false, error: "Invalid task" };
+  if (!approve && note.trim().length < 2) return { ok: false, error: "Say what still needs doing" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("review_task", { p_task: taskId, p_approve: approve, p_note: note.trim().slice(0, 4000) || undefined });
+  if (error) return { ok: false, error: dbError(error) };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function deleteTaskComment(id: string) {
+  await requireSession();
+  if (!z.string().uuid().safeParse(id).success) return { ok: false, error: "Invalid comment" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("task_updates").delete().eq("id", id).select("file_path");
+  if (error) return { ok: false, error: dbError(error) };
+  if (!data?.length) return { ok: false, error: "You can only delete your own comments." };
+  if (data[0].file_path) await supabase.storage.from("task-files").remove([data[0].file_path]);
   revalidatePath("/", "layout");
   return { ok: true };
 }

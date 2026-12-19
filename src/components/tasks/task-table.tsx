@@ -6,15 +6,16 @@ import { Avatar } from "@/components/ui/avatar";
 import { date, fullName, isOverdue } from "@/lib/format";
 import { STATUS_COLUMNS, type PersonOpt, type TaskItem } from "./types";
 
-export function TaskTable({ tasks, people, hrefFor, showProject, milestones }: {
+export function TaskTable({ tasks, people, hrefFor, showProject, milestones, departments }: {
   tasks: TaskItem[]; people: PersonOpt[]; hrefFor: (t: TaskItem) => string; showProject?: boolean; milestones?: Map<string, string>;
+  departments?: Map<string, string>;
 }) {
   const pm = new Map(people.map((p) => [p.id, p]));
   const order = Object.fromEntries(STATUS_COLUMNS.map((c, i) => [c.key, i]));
   const sorted = [...tasks].sort((a, b) => order[a.status] - order[b.status] || (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
   return (
     <Table>
-      <THead><tr><TH>Task</TH>{showProject && <TH>Project</TH>}{milestones && <TH>Milestone</TH>}<TH>Assignee</TH><TH>Status</TH><TH>Priority</TH><TH>Due</TH></tr></THead>
+      <THead><tr><TH>Task</TH>{showProject && <TH>Project</TH>}{milestones && <TH>Milestone</TH>}{departments && <TH>From</TH>}<TH>Assignee</TH><TH>Status</TH><TH>Priority</TH><TH>Due</TH></tr></THead>
       <tbody>
         {sorted.map((t) => {
           const a = t.assignee_id ? pm.get(t.assignee_id) : null;
@@ -29,6 +30,7 @@ export function TaskTable({ tasks, people, hrefFor, showProject, milestones }: {
               </TD>
               {showProject && <TD className="max-w-[200px] truncate text-ink-2">{t.project_name ?? <span className="text-muted">Personal</span>}</TD>}
               {milestones && <TD className="text-ink-2">{t.milestone_id ? milestones.get(t.milestone_id) : <span className="text-muted">—</span>}</TD>}
+              {departments && <TD className="max-w-[160px] truncate text-ink-2">{t.department_id ? departments.get(t.department_id) ?? "—" : <span className="text-muted">—</span>}</TD>}
               <TD>{a ? <span className="flex items-center gap-1.5 whitespace-nowrap"><Avatar person={a} size="xs" className="ring-0" />{fullName(a)}</span> : <span className="text-muted">Unassigned</span>}</TD>
               <TD><StatusBadge status={t.status} /></TD>
               <TD><PriorityBadge priority={t.priority} /></TD>
