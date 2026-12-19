@@ -52,13 +52,13 @@ export async function setCompanyLogo(companyId: string, path: string | null, kin
   const col = LOGO_KINDS[kind];
   if (!col) return { ok: false, error: "Unknown logo slot" };
   const s = await requireSession();
-  if (!s.permissions.has("employees.manage")) return { ok: false, error: "Only HR can change a company's logo." };
+  if (!s.permissions.has("employees.manage") && !s.permissions.has("admin.access")) return { ok: false, error: "Only HR or an admin can change a company's logo." };
   if (!z.string().uuid().safeParse(companyId).success) return { ok: false, error: "Invalid company" };
   if (path !== null && !new RegExp(`^${companyId}/[\\w.-]{1,200}$`).test(path)) return { ok: false, error: "Invalid file" };
   const supabase = await createClient();
   const { data: old } = await supabase.from("companies").select("logo_url,logo_wide_url,logo_dark_url").eq("id", companyId).maybeSingle();
   const url = path ? supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl : null;
-  const { data, error } = await supabase.from("companies").update({ [col]: url }).eq("id", companyId).eq("is_home", false).select("id");
+  const { data, error } = await supabase.from("companies").update({ [col]: url }).eq("id", companyId).select("id");
   if (error || !data?.length) {
     if (path) await supabase.storage.from(BUCKET).remove([path]);
     return { ok: false, error: error ? dbError(error) : "You can't change this company's logo." };

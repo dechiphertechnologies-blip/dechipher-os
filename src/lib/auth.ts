@@ -13,6 +13,8 @@ export type SessionContext = {
   permissions: Set<string>;
   isSuperAdmin: boolean;
   settings: { company_name: string; currency: string; timezone: string };
+  /** an open query restricts this person to answering it */
+  accessLocked: boolean;
 };
 
 /** Resolves the signed-in user, their employee record and permission set (once per request). */
@@ -21,7 +23,7 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const [{ data: employee }, { data: perms }, { data: settings }] = await Promise.all([
+  const [{ data: employee }, { data: perms }, { data: settings }, { data: locked }] = await Promise.all([
     supabase
       .from("employees")
       .select(`*, role:roles(key,name), company:companies(${COMPANY_COLUMNS}), department:departments!employees_department_id_fkey(id,name)` as const)
@@ -29,12 +31,15 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
       .maybeSingle(),
     supabase.rpc("my_permissions"),
     supabase.from("company_settings").select("company_name,currency,timezone").maybeSingle(),
+    supabase.rpc("my_access_locked"),
   ]);
-  if (!employee) return { userId: user.id, employee: null as never, company: DECHIPHER_BRAND, permissions: new Set(), isSuperAdmin: false, settings: settings ?? { company_name: "Dechipher", currency: "NGN", timezone: "Africa/Lagos" } };
+  if (!employee) return { userId: user.id, employee: null as never, company: DECHIPHER_BRAND, permissions: new Set(), isSuperAdmin: false, settings: settings ?? { company_name: "Dechipher", currency: "NGN", timezone: "Africa/Lagos" }, accessLocked: false };
 
   // A suspended member of staff keeps their identity (to read their letter and reply) but no permissions in the app
   const suspended = (employee as { employment_status: string }).employment_status === "suspended";
-  const permissions = new Set<string>(suspended ? [] : ((perms as string[] | null) ?? []));
+  // Likewise someone whose access is restricted by an open query: they may only answer it
+  const accessLocked = locked === true;
+  const permissions = new Set<string>(suspended || accessLocked ? [] : ((perms as string[] | null) ?? []));
   return {
     userId: user.id,
     employee: employee as unknown as SessionContext["employee"],
@@ -42,6 +47,7 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
     permissions,
     isSuperAdmin: (employee as unknown as SessionContext["employee"]).role?.key === "super_admin",
     settings: settings ?? { company_name: "Dechipher", currency: "NGN", timezone: "Africa/Lagos" },
+    accessLocked,
   };
 });
 
@@ -57,13 +63,15 @@ export async function requireSession(opts?: { allowSuspended?: boolean }) {
   // Venture staff (NaijaMove, 9jaSub, ...) never enter the Dechipher OS; they have their own team portal
   if (!s.company.is_home) redirect("/team");
   if (s.employee.employment_status === "suspended" && !opts?.allowSuspended) redirect("/suspended");
+  if (s.accessLocked && !opts?.allowSuspended) redirect("/restricted");
   return s;
 }
 
 /** For actions open to anyone on staff, in Dechipher or a venture company (e.g. their own KYC photo). */
-export async function requireStaff() {
+export async function requireStaff(opts?: { allowRestricted?: boolean }) {
   const s = await getSession();
   if (!s?.employee || s.employee.employment_status === "exited") redirect("/login");
+  if (s.accessLocked && !opts?.allowRestricted) redirect("/restricted");
   return s;
 }
 
@@ -83,6 +91,7 @@ export async function requireTeamSession() {
   if (!s) redirect("/login?next=/team");
   if (!s.employee || s.employee.employment_status === "exited") redirect("/login?error=no_profile");
   if (s.company.is_home) redirect("/");
+  if (s.accessLocked) redirect("/restricted");
   return s;
 }
 

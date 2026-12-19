@@ -1881,14 +1881,14 @@ isOneToOne: false
                   ]
                 },"staff_queries": {
                   Row: {
-                    "closed_at": string | null,"closed_by": string | null,"code": string,"created_at": string,"details": string,"employee_id": string,"evidence_name": string | null,"evidence_path": string | null,"id": string,"incident_date": string | null,"issued_by": string | null,"outcome": string | null,"outcome_note": string | null,"policy_ref": string | null,"responded_at": string | null,"response": string | null,"response_due": string,"response_file_name": string | null,"response_file_path": string | null,"status": string,"subject": string,"updated_at": string
+                    "closed_at": string | null,"closed_by": string | null,"code": string,"created_at": string,"details": string,"employee_id": string,"evidence_name": string | null,"evidence_path": string | null,"id": string,"incident_date": string | null,"issued_by": string | null,"outcome": string | null,"outcome_note": string | null,"policy_ref": string | null,"responded_at": string | null,"response": string | null,"response_due": string,"response_file_name": string | null,"response_file_path": string | null,"status": string,"subject": string,"updated_at": string,"lock_access": boolean,"locked_by": string | null,"locked_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "closed_at"?: string | null,"closed_by"?: string | null,"code"?: string,"created_at"?: string,"details": string,"employee_id": string,"evidence_name"?: string | null,"evidence_path"?: string | null,"id"?: string,"incident_date"?: string | null,"issued_by"?: string | null,"outcome"?: string | null,"outcome_note"?: string | null,"policy_ref"?: string | null,"responded_at"?: string | null,"response"?: string | null,"response_due": string,"response_file_name"?: string | null,"response_file_path"?: string | null,"status"?: string,"subject": string,"updated_at"?: string
+                    "closed_at"?: string | null,"closed_by"?: string | null,"code"?: string,"created_at"?: string,"details": string,"employee_id": string,"evidence_name"?: string | null,"evidence_path"?: string | null,"id"?: string,"incident_date"?: string | null,"issued_by"?: string | null,"outcome"?: string | null,"outcome_note"?: string | null,"policy_ref"?: string | null,"responded_at"?: string | null,"response"?: string | null,"response_due": string,"response_file_name"?: string | null,"response_file_path"?: string | null,"status"?: string,"subject": string,"updated_at"?: string,"lock_access"?: boolean,"locked_by"?: string | null,"locked_at"?: string | null
                   }
                   Update: {
-                    "closed_at"?: string | null,"closed_by"?: string | null,"code"?: string,"created_at"?: string,"details"?: string,"employee_id"?: string,"evidence_name"?: string | null,"evidence_path"?: string | null,"id"?: string,"incident_date"?: string | null,"issued_by"?: string | null,"outcome"?: string | null,"outcome_note"?: string | null,"policy_ref"?: string | null,"responded_at"?: string | null,"response"?: string | null,"response_due"?: string,"response_file_name"?: string | null,"response_file_path"?: string | null,"status"?: string,"subject"?: string,"updated_at"?: string
+                    "closed_at"?: string | null,"closed_by"?: string | null,"code"?: string,"created_at"?: string,"details"?: string,"employee_id"?: string,"evidence_name"?: string | null,"evidence_path"?: string | null,"id"?: string,"incident_date"?: string | null,"issued_by"?: string | null,"outcome"?: string | null,"outcome_note"?: string | null,"policy_ref"?: string | null,"responded_at"?: string | null,"response"?: string | null,"response_due"?: string,"response_file_name"?: string | null,"response_file_path"?: string | null,"status"?: string,"subject"?: string,"updated_at"?: string,"lock_access"?: boolean,"locked_by"?: string | null,"locked_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -2327,7 +2327,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "issue_query":
-{ Args: { "p_details": string,"p_employee": string,"p_evidence_name"?: string,"p_evidence_path"?: string,"p_hours"?: number,"p_incident"?: string,"p_policy"?: string,"p_subject": string }; Returns: string
+{ Args: { "p_details": string,"p_employee": string,"p_evidence_name"?: string,"p_evidence_path"?: string,"p_hours"?: number,"p_incident"?: string,"p_lock"?: boolean,"p_policy"?: string,"p_subject": string }; Returns: string
                            },
 "lagos_today":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -2448,6 +2448,21 @@ isOneToOne: false
                            },
 "conversation_people":
 { Args: { "p_conv": string }; Returns: { "id": string,"first_name": string,"last_name": string,"job_title": string | null,"avatar_url": string | null }[]
+                           },
+"my_access_locked":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"set_query_lock":
+{ Args: { "p_query": string,"p_lock": boolean }; Returns: undefined
+                           },
+"delete_employee":
+{ Args: { "p_employee": string,"p_confirm_name": string }; Returns: string
+                           },
+"set_project_logo_admin":
+{ Args: { "p_project": string,"p_url"?: string }; Returns: undefined
+                           },
+"can_run_staff_actions":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "company_overview":
 { Args: Record<PropertyKey, never>; Returns: Json

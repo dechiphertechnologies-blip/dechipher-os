@@ -9,7 +9,7 @@ import { safeFileName } from "@/lib/finance";
 import { ACTION_KINDS, DEFAULT_REPLY_HOURS, NEEDS_CEO, draftLetter, lagosToday, type ActionKind } from "@/lib/staff-relations";
 import {
   issueQuery, respondToQuery, withdrawQuery, closeQueryNoAction, proposeStaffAction, decideStaffAction,
-  withdrawStaffAction, acknowledgeLetter, submitResignation, updateExitChecklist,
+  withdrawStaffAction, acknowledgeLetter, submitResignation, updateExitChecklist, setQueryLock, deleteEmployee,
 } from "@/lib/actions/staff-relations";
 
 type Msg = { ok: boolean; t: string } | null;
@@ -23,16 +23,19 @@ async function upload(file: File | null, me: string) {
   return error ? { ok: false as const, error: `Upload failed: ${error.message}` } : { ok: true as const, f: { path, name: file.name } };
 }
 
-export function IssueQueryForm({ me, people, preselect }: { me: string; people: { id: string; name: string }[]; preselect?: string }) {
+export function IssueQueryForm({ me, people, preselect, canLock }: { me: string; people: { id: string; name: string }[]; preselect?: string; canLock?: boolean }) {
   const router = useRouter();
   const [employeeId, setEmployeeId] = useState(preselect ?? ""), [subject, setSubject] = useState(""), [details, setDetails] = useState("");
   const [incident, setIncident] = useState(""), [policy, setPolicy] = useState(""), [hours, setHours] = useState(String(DEFAULT_REPLY_HOURS));
   const [file, setFile] = useState<File | null>(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState<Msg>(null);
+  const [lock, setLock] = useState(false);
   async function submit(e: React.FormEvent) {
-    e.preventDefault(); setMsg(null); setBusy(true);
+    e.preventDefault(); setMsg(null);
+    if (lock && !confirm("Restrict their access? Until they reply, signing in will show them only this query.")) return;
+    setBusy(true);
     const up = await upload(file, me);
     if (!up.ok) { setBusy(false); return setMsg({ ok: false, t: up.error }); }
-    const r = await issueQuery({ employeeId, subject, details, incidentDate: incident || null, policy: policy || null, hours: Number(hours), evidence: up.f });
+    const r = await issueQuery({ employeeId, subject, details, incidentDate: incident || null, policy: policy || null, hours: Number(hours), evidence: up.f, lock });
     setBusy(false);
     if (!r.ok) return setMsg({ ok: false, t: r.error ?? "Could not issue the query" });
     router.push(`/hr-matters/queries/${r.id}?issued=1`);
@@ -48,6 +51,12 @@ export function IssueQueryForm({ me, people, preselect }: { me: string; people: 
         <Field label="Reply within" htmlFor="q-hours"><Select id="q-hours" value={hours} onChange={(e) => setHours(e.target.value)}>{[["12", "12 hours"], ["24", "24 hours"], ["48", "48 hours"], ["72", "72 hours"], ["168", "7 days"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
       </div>
       <Field label="Evidence (optional, up to 10 MB)"><Input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
+      {canLock && (
+        <label className="flex items-start gap-2.5 rounded-md border border-line bg-surface p-3 text-[12.5px] leading-5 text-ink-2">
+          <input type="checkbox" checked={lock} onChange={(e) => setLock(e.target.checked)} className="mt-0.5 size-4 accent-navy-800" />
+          <span><b className="text-ink">Restrict their access until they reply.</b> When they sign in they see only this query and a reply box. Their access comes back as soon as they reply, or when you restore it.</span>
+        </label>
+      )}
       <p className="text-[12px] text-muted">The person is notified and emailed straight away. Their written reply is locked once sent. Only they, you, HR and leadership can see this query.</p>
       <div className="flex items-center gap-3"><Button type="submit" variant="accent" disabled={busy || !employeeId}><Send /> {busy ? "Issuing…" : "Issue query"}</Button><Note m={msg} /></div>
     </form>
@@ -95,7 +104,7 @@ export function DecisionForm({ employee, query, signer, signerTitle }: {
   const auto = useMemo(() => kind === "no_action" ? "" : draftLetter({ kind, name: employee.name, jobTitle: employee.jobTitle, reason: reason || "[reason]", querySubject: query?.subject, queryDate: query?.date,
     effectiveOn, endsOn, withPay, noticeDays: Number(noticeDays) || 0, lastDay, signer, signerTitle }), [kind, employee, reason, query, effectiveOn, endsOn, withPay, noticeDays, lastDay, signer, signerTitle]);
   const letter = edited ?? auto;
-  const needsCeo = kind !== "no_action" && NEEDS_CEO.includes(kind);
+  const serious = kind !== "no_action" && NEEDS_CEO.includes(kind);
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setMsg(null);
     if (kind === "no_action") {
@@ -105,7 +114,7 @@ export function DecisionForm({ employee, query, signer, signerTitle }: {
       return router.refresh();
     }
     if (kind === "resignation") return;
-    if (!confirm(needsCeo ? "Send this to the CEO for approval?" : "Issue this warning now? The staff member will be notified and emailed the letter.")) return;
+    if (!confirm(serious ? `Issue this ${ACTION_KINDS[kind].toLowerCase()} now? It takes effect on the dates in the letter, and ${employee.name} is notified and emailed the letter.` : "Issue this warning now? The staff member will be notified and emailed the letter.")) return;
     setBusy(true);
     const r = await proposeStaffAction({ employeeId: employee.id, queryId: query?.id ?? null, kind, reason, letter, effectiveOn,
       endsOn: kind === "suspension" ? endsOn || null : null, withPay, noticeDays: kind === "termination" ? Number(noticeDays) || 0 : null, lastDay: kind === "termination" ? lastDay || null : null });
@@ -117,7 +126,7 @@ export function DecisionForm({ employee, query, signer, signerTitle }: {
     <form onSubmit={submit} className="grid gap-3 p-4">
       <Field label="Outcome" htmlFor="d-kind"><Select id="d-kind" value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); setEdited(null); }}>
         {query && <option value="no_action">No further action (close the query)</option>}
-        {(["verbal_warning", "written_warning", "final_warning", "suspension", "termination"] as const).map((k) => <option key={k} value={k}>{ACTION_KINDS[k]}{NEEDS_CEO.includes(k) ? " (CEO approves)" : ""}</option>)}
+        {(["verbal_warning", "written_warning", "final_warning", "suspension", "termination"] as const).map((k) => <option key={k} value={k}>{ACTION_KINDS[k]}</option>)}
       </Select></Field>
       <Field label={kind === "no_action" ? "Note to the staff member (optional)" : "Reason (goes in the letter)"} htmlFor="d-reason" required={kind !== "no_action"}>
         <Textarea id="d-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={kind === "no_action" ? "e.g. Your explanation is accepted." : "e.g. Absence without permission on 2 December 2026, and your reply did not give an acceptable reason."} /></Field>
@@ -136,10 +145,10 @@ export function DecisionForm({ employee, query, signer, signerTitle }: {
         <Field label="Letter" htmlFor="d-letter" hint="Drafted from the details above. You can edit it; editing stops the automatic updates.">
           <Textarea id="d-letter" rows={14} className="font-mono text-[12px]" value={letter} onChange={(e) => setEdited(e.target.value)} /></Field>
         {edited !== null && <button type="button" className="justify-self-start text-[12px] text-navy-700 underline" onClick={() => setEdited(null)}>Redraft from the details</button>}
-        {needsCeo && <p className="flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900"><ShieldAlert className="size-4" />Nothing happens until the CEO approves. The staff member isn&apos;t told until then.</p>}
+        {serious && <p className="flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900"><ShieldAlert className="size-4" />This takes effect straight away on the dates in the letter. {kind === "suspension" ? "During the suspension they can only read their letter and reply to queries." : "After the last working day their sign-in is turned off."} If HR issues it, the CEO is told.</p>}
       </>}
       <div className="flex items-center gap-3"><Button type="submit" variant={kind === "termination" ? "danger" : "accent"} disabled={busy || (kind !== "no_action" && reason.trim().length < 5)}>
-        {busy ? "Saving…" : kind === "no_action" ? "Close with no further action" : needsCeo ? "Send to CEO for approval" : "Issue warning"}</Button><Note m={msg} /></div>
+        {busy ? "Saving…" : kind === "no_action" ? "Close with no further action" : kind === "suspension" ? "Suspend now" : kind === "termination" ? "Terminate" : "Issue warning"}</Button><Note m={msg} /></div>
     </form>
   );
 }
@@ -197,6 +206,49 @@ export function ExitChecklist({ actionId, items, completed }: { actionId: string
       ))}
       {!completed && <div className="mt-1 flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" disabled={pending} onClick={() => save(false)}>Save progress</Button>
         <Button size="sm" variant="primary" disabled={pending || list.some((x) => !x.done)} onClick={() => save(true)}>Complete exit</Button><Note m={msg} /></div>}
+    </div>
+  );
+}
+
+/** The CEO or HR turns the "restricted until they reply" setting on or off for an open query. */
+export function QueryLockToggle({ queryId, locked, open }: { queryId: string; locked: boolean; open: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  if (!open && !locked) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-3 py-2.5 text-[12.5px]">
+      <span className="flex-1 text-ink-2">{locked && open ? <><b className="text-brand-red">Access restricted.</b> They can only see this query until they reply.</> : "Their access is not restricted."}</span>
+      {(open || locked) && (
+        <Button size="sm" variant={locked ? "outline" : "danger"} disabled={pending}
+          onClick={() => confirm(locked ? "Restore their access now?" : "Restrict their access until they reply?") && start(async () => {
+            const r = await setQueryLock(queryId, !locked); if (!r.ok) alert(r.error); router.refresh();
+          })}>{locked ? "Restore access" : "Restrict access"}</Button>
+      )}
+    </div>
+  );
+}
+
+/** The CEO or HR deletes a staff record entirely, after typing the person's full name. */
+export function DeleteStaffButton({ employeeId, name }: { employeeId: string; name: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false), [typed, setTyped] = useState(""), [busy, setBusy] = useState(false), [msg, setMsg] = useState<Msg>(null);
+  if (!open) return <Button size="sm" variant="ghost" className="text-brand-red hover:bg-brand-red-50 hover:text-brand-red" onClick={() => setOpen(true)}>Delete staff record</Button>;
+  return (
+    <div className="grid gap-2 rounded-md border border-brand-red/40 bg-brand-red-50 p-3 text-[12.5px] text-ink-2">
+      <p><b className="text-brand-red">This permanently deletes {name}</b>: their record, sign-in, personal details, documents, messages and history. It can&apos;t be undone.
+        For someone leaving, use <b>Terminate</b> instead. Anyone with payroll history can&apos;t be deleted.</p>
+      <Field label={`Type "${name}" to confirm`} htmlFor="del-name"><Input id="del-name" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" /></Field>
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="danger" disabled={busy || typed.trim().toLowerCase() !== name.toLowerCase()} onClick={async () => {
+          setBusy(true); setMsg(null);
+          const r = await deleteEmployee(employeeId, typed);
+          setBusy(false);
+          if (!r.ok) return setMsg({ ok: false, t: r.error ?? "Could not delete" });
+          router.push("/hr/employees"); router.refresh();
+        }}>{busy ? "Deleting…" : "Delete permanently"}</Button>
+        <Button size="sm" variant="ghost" onClick={() => { setOpen(false); setTyped(""); }}>Cancel</Button>
+        <Note m={msg} />
+      </div>
     </div>
   );
 }

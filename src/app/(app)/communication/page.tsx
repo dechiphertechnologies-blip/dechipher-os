@@ -1,6 +1,6 @@
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { ChatApp, type Conversation, type ChatMessage, type Person } from "@/components/communication/chat-app";
+import { ChatApp, type Conversation, type ChatMessage, type Person, type CompanyBadge } from "@/components/communication/chat-app";
 
 export const metadata = { title: "Communication" };
 
@@ -14,6 +14,8 @@ export default async function Communication({ searchParams }: { searchParams: Pr
     supabase.from("employees").select("id,first_name,last_name,job_title,avatar_url, department:departments!employees_department_id_fkey(name)").eq("company_id", s.company.id).neq("employment_status", "exited").order("first_name"),
   ]);
   const list = (convs ?? []) as Conversation[];
+  const { data: groups } = await supabase.from("conversations").select("id, company:companies(name,logo_url,brand_color,is_home)").eq("kind", "company");
+  const companyLogos = Object.fromEntries((groups ?? []).filter((g) => g.company).map((g) => [g.id, g.company as unknown as CompanyBadge]));
   const active = c && /^[0-9a-f-]{36}$/.test(c) ? list.find((x) => x.id === c) ?? null : null;
 
   let messages: ChatMessage[] = [];
@@ -36,5 +38,5 @@ export default async function Communication({ searchParams }: { searchParams: Pr
     department: (p.department as unknown as { name: string } | null)?.name ?? null,
   }));
 
-  return <ChatApp me={s.employee.id} conversations={list} active={active} initialMessages={messages} members={members} people={directory} names={names} />;
+  return <ChatApp me={s.employee.id} conversations={list} active={active} initialMessages={messages} members={members} people={directory} names={names} companyLogos={companyLogos} />;
 }

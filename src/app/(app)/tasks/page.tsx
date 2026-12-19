@@ -27,7 +27,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const supabase = await createClient();
   const today = new Date().toISOString().slice(0, 10);
 
-  let q = supabase.from("tasks").select(`${TASK_COLUMNS},project:projects(name)`).order("due_date", { nullsFirst: false }).limit(500);
+  let q = supabase.from("tasks").select(`${TASK_COLUMNS},project:projects(name,logo_url)`).order("due_date", { nullsFirst: false }).limit(500);
   if (scope === "mine") q = q.eq("assignee_id", me);
   // Tasks I handed to someone else (or have not assigned yet)
   if (scope === "given") q = q.eq("reporter_id", me).or(`assignee_id.is.null,assignee_id.neq.${me}`);

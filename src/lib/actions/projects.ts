@@ -180,10 +180,11 @@ export async function setProjectLogo(projectId: string, path: string | null) {
   const supabase = await createClient();
   const { data: old } = await supabase.from("projects").select("logo_url").eq("id", projectId).maybeSingle();
   const url = path ? supabase.storage.from(LOGO_BUCKET).getPublicUrl(path).data.publicUrl : null;
-  const { data, error } = await supabase.from("projects").update({ logo_url: url }).eq("id", projectId).select("id");
-  if (error || !data?.length) {
+  // Project managers and admins may set the logo (checked in the database)
+  const { error } = await supabase.rpc("set_project_logo_admin", { p_project: projectId, p_url: url ?? undefined });
+  if (error) {
     if (path) await supabase.storage.from(LOGO_BUCKET).remove([path]);
-    return { ok: false, error: error ? dbError(error) : "You do not have permission to edit this project." };
+    return { ok: false, error: /raise|exception|Only admins/i.test(error.message) ? error.message : dbError(error) };
   }
   const oldPath = logoPath(old?.logo_url ?? null);
   if (oldPath && oldPath !== path) await supabase.storage.from(LOGO_BUCKET).remove([oldPath]);

@@ -10,6 +10,7 @@ import { StatusBadge, Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { LoginAccessForm, CompensationForm } from "@/components/employees/access-forms";
 import { MyKycForm } from "@/components/employees/my-kyc";
+import { DeleteStaffButton } from "@/components/hr/relations-forms";
 import { KycDecision } from "@/components/employees/kyc-review";
 import { date, fullName, label, money } from "@/lib/format";
 import { MARITAL_STATUSES, ID_DOCUMENT_TYPES, QUALIFICATIONS, optionLabel } from "@/lib/staff-details";
@@ -219,6 +220,9 @@ export default async function EmployeeProfile({ params, searchParams }: { params
                 {can(s, "hr.manage") && e.employment_status !== "exited" && <CardBody className="flex flex-wrap gap-3 text-[12.5px]">
                   <Link href={`/hr/relations/new?employee=${id}`} className="text-navy-700 hover:underline">Issue a query</Link>
                   <Link href={`/hr/relations/new?type=action&employee=${id}`} className="text-navy-700 hover:underline">Warning, suspension or termination</Link></CardBody>}
+                {can(s, "hr.manage") && (!["ceo", "super_admin"].includes((e.role as unknown as { key: string } | null)?.key ?? "") || s.isSuperAdmin) && (
+                  <CardBody className="border-t border-line"><DeleteStaffButton employeeId={id} name={`${e.first_name} ${e.last_name}`} /></CardBody>
+                )}
               </Card>
             );
           })()}

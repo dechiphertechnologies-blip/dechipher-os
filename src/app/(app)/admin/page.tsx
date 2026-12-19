@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building2, ShieldCheck, ScrollText, Settings2, Users, KeyRound } from "lucide-react";
+import { Building2, ShieldCheck, ScrollText, Settings2, Users, KeyRound, Image as ImageIcon } from "lucide-react";
 import { requireSession, can } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/ui/misc";
@@ -20,6 +20,7 @@ export default async function AdminHome() {
   ]);
   const tiles = [
     { href: "/hr/employees", icon: Users, title: "Employees", stat: `${emp ?? 0} current`, desc: `${noLogin ?? 0} without a login`, show: true },
+    { href: "/admin/logos", icon: ImageIcon, title: "Logos", stat: "Companies & projects", desc: "Upload each company's and project's logo", show: true },
     { href: "/admin/departments", icon: Building2, title: "Departments", stat: `${depts ?? 0} active`, desc: "Structure, heads and hierarchy", show: true },
     { href: "/admin/roles", icon: ShieldCheck, title: "Roles & permissions", stat: `${roles ?? 0} roles`, desc: "Configure what each role can access", show: true },
     { href: "/admin/audit", icon: ScrollText, title: "Audit log", stat: lastAudit?.[0] ? `Last event ${ago(lastAudit[0].created_at)}` : "No events", desc: "Every change to sensitive records", show: can(s, "audit.read") },

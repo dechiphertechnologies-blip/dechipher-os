@@ -13,6 +13,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { date, fullName, label } from "@/lib/format";
 import { missingFromRecord, RECORD_COLUMNS } from "@/lib/staff-details";
 import { cn } from "@/lib/utils";
+import { CompanyLogo } from "@/components/companies/company-logo";
 
 export const metadata = { title: "Employee directory" };
 
@@ -20,7 +21,7 @@ export default async function Directory({ searchParams }: { searchParams: Promis
   const s = await requireSession();
   const sp = await searchParams;
   const supabase = await createClient();
-  const { data: companies } = await supabase.from("companies").select("id,name,short_code,is_home").order("is_home", { ascending: false }).order("name");
+  const { data: companies } = await supabase.from("companies").select("id,name,short_code,is_home,logo_url,brand_color").order("is_home", { ascending: false }).order("name");
   const home = companies?.find((c) => c.is_home);
   // Dechipher by default; HR can switch to a venture company or see everyone
   const company = sp.company === "all" ? null : companies?.find((c) => c.short_code === sp.company) ?? home ?? null;
@@ -64,8 +65,8 @@ export default async function Directory({ searchParams }: { searchParams: Promis
         <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Company">
           {(companies ?? []).map((c) => (
             <Link key={c.id} href={qs(c.short_code)} role="tab" aria-selected={company?.id === c.id}
-              className={cn("rounded-full border px-3 py-1 text-[12.5px] font-medium", company?.id === c.id ? "border-navy-800 bg-navy-800 text-white" : "border-line bg-white text-ink-2 hover:bg-surface")}>
-              {c.name} <span className={company?.id === c.id ? "text-navy-200" : "text-muted"}>{countFor(c.id)}</span>
+              className={cn("flex items-center gap-1.5 rounded-full border py-1 pl-1 pr-3 text-[12.5px] font-medium", company?.id === c.id ? "border-navy-800 bg-navy-800 text-white" : "border-line bg-white text-ink-2 hover:bg-surface")}>
+              <CompanyLogo company={c} size="sm" className="size-5 rounded-full p-[2px] text-[8px]" />{c.name} <span className={company?.id === c.id ? "text-navy-200" : "text-muted"}>{countFor(c.id)}</span>
             </Link>
           ))}
           <Link href={qs("all")} role="tab" aria-selected={!company}
@@ -102,7 +103,7 @@ export default async function Directory({ searchParams }: { searchParams: Promis
               {grouped.map(({ c, people }) => [
                 c && (
                   <tr key={`h-${c.short_code}`} className="bg-surface">
-                    <td colSpan={20} className="px-4 py-2 text-[12px] font-semibold uppercase tracking-wide text-navy-800">{c.name} · {people.length}</td>
+                    <td colSpan={20} className="px-4 py-2 text-[12px] font-semibold uppercase tracking-wide text-navy-800"><span className="flex items-center gap-2"><CompanyLogo company={c} size="sm" />{c.name} · {people.length}</span></td>
                   </tr>
                 ),
                 ...people.map((e) => {

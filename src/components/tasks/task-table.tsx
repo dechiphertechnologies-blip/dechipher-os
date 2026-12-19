@@ -3,6 +3,7 @@ import { ListTree } from "lucide-react";
 import { Table, THead, TH, TR, TD } from "@/components/ui/table";
 import { StatusBadge, PriorityBadge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
+import { ProjectLogo } from "@/components/projects/project-logo";
 import { date, fullName, isOverdue } from "@/lib/format";
 import { STATUS_COLUMNS, type PersonOpt, type TaskItem } from "./types";
 
@@ -28,7 +29,7 @@ export function TaskTable({ tasks, people, hrefFor, showProject, milestones, dep
                   {(t.sub_total ?? 0) > 0 && <span className="flex shrink-0 items-center gap-0.5 text-[11px] font-normal text-muted"><ListTree className="size-3" />{t.sub_done}/{t.sub_total}</span>}
                 </Link>
               </TD>
-              {showProject && <TD className="max-w-[200px] truncate text-ink-2">{t.project_name ?? <span className="text-muted">Personal</span>}</TD>}
+              {showProject && <TD className="max-w-[220px] text-ink-2">{t.project_name ? <span className="flex min-w-0 items-center gap-1.5"><ProjectLogo project={{ id: t.project_id, name: t.project_name, logo_url: t.project_logo }} size="xs" /><span className="truncate">{t.project_name}</span></span> : <span className="text-muted">Personal</span>}</TD>}
               {milestones && <TD className="text-ink-2">{t.milestone_id ? milestones.get(t.milestone_id) : <span className="text-muted">—</span>}</TD>}
               {departments && <TD className="max-w-[160px] truncate text-ink-2">{t.department_id ? departments.get(t.department_id) ?? "—" : <span className="text-muted">—</span>}</TD>}
               <TD>{a ? <span className="flex items-center gap-1.5 whitespace-nowrap"><Avatar person={a} size="xs" className="ring-0" />{fullName(a)}</span> : <span className="text-muted">Unassigned</span>}</TD>

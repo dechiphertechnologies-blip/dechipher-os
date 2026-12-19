@@ -15,7 +15,7 @@ export default async function NewInvitation({ searchParams }: { searchParams: Pr
     supabase.from("departments").select("id,name,company_id").eq("is_active", true).order("name"),
     supabase.from("roles").select("id,name,key").neq("key", "company_staff").order("rank", { ascending: false }),
     supabase.from("employees").select("id,first_name,last_name,job_title,company_id").neq("employment_status", "exited").order("first_name"),
-    supabase.from("companies").select("id,name,short_code,is_home").eq("is_active", true).order("is_home", { ascending: false }).order("name"),
+    supabase.from("companies").select("id,name,short_code,is_home,logo_url,brand_color").eq("is_active", true).order("is_home", { ascending: false }).order("name"),
   ]);
   const preset = pos ? undefined : companies?.find((c) => c.short_code === company)?.id;
   return (

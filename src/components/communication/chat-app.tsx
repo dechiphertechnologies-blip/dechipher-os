@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Building2, Hash, Users, MessageCircle, FolderKanban, Plus, Search, Send, Pencil, Trash2, UserPlus, LogOut, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { CompanyLogo } from "@/components/companies/company-logo";
 import { cn } from "@/lib/utils";
 
 export type Conversation = {
@@ -12,6 +13,7 @@ export type Conversation = {
   last_message_at: string | null; last_body: string | null; last_sender: string | null; unread: number; member_count: number | null;
 };
 export type ChatMessage = { id: string; conversation_id: string; sender_id: string | null; body: string; created_at: string; edited_at: string | null; deleted_at: string | null };
+export type CompanyBadge = { name: string; logo_url: string | null; brand_color: string; is_home: boolean };
 export type Person = { id: string; name: string; first_name: string; job_title: string | null; avatar_url: string | null; department: string | null };
 
 const KIND_ICON = { direct: MessageCircle, group: Users, department: Hash, project: FolderKanban, company: Building2 };
@@ -37,7 +39,7 @@ function Avatar({ p, size = 8 }: { p?: Person; size?: number }) {
   return <span className={cn(cls, "grid shrink-0 place-items-center rounded-full bg-navy-100 font-semibold text-navy-800")}>{p ? p.name.split(" ").map((x) => x[0]).slice(0, 2).join("") : "?"}</span>;
 }
 
-export function ChatApp({ me, conversations, active, initialMessages, members, people, names = [], basePath = "/communication", canStart = true, title = "Communication", frameClassName }: {
+export function ChatApp({ me, conversations, active, initialMessages, members, people, names = [], basePath = "/communication", canStart = true, title = "Communication", frameClassName, companyLogos = {} }: {
   me: string; conversations: Conversation[]; active: Conversation | null; initialMessages: ChatMessage[]; members: string[]; people: Person[];
   /** extra people to show names for (e.g. Dechipher staff posting in a venture's company group); not offered in pickers */
   names?: Person[];
@@ -46,6 +48,8 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
   /** whether the person can start direct messages and groups (venture staff cannot) */
   canStart?: boolean;
   title?: string;
+  /** company group conversation id -> its company, to show the company's logo */
+  companyLogos?: Record<string, CompanyBadge>;
   /** size and position of the chat frame; defaults to filling the OS content area */
   frameClassName?: string;
 }) {
@@ -172,7 +176,7 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
                   return (
                     <Link key={c.id} href={`${basePath}?c=${c.id}`} scroll={false}
                       className={cn("mx-2 flex items-center gap-2.5 rounded-md px-2 py-2", c.id === activeId ? "bg-navy-50" : "hover:bg-surface")}>
-                      {c.kind === "direct" ? <Avatar p={other} /> : <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface text-navy-700"><I className="size-4" /></span>}
+                      {c.kind === "direct" ? <Avatar p={other} /> : c.kind === "company" && companyLogos[c.id] ? <CompanyLogo company={companyLogos[c.id]} size="sm" className="size-8 border border-line" /> : <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface text-navy-700"><I className="size-4" /></span>}
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline justify-between gap-2">
                           <span className={cn("truncate text-[13px]", c.unread ? "font-semibold text-navy-900" : "font-medium text-ink")}>{c.title ?? "Conversation"}</span>
@@ -204,7 +208,7 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
           <>
             <header className="flex items-center gap-3 border-b border-line px-4 py-3">
               <Link href={basePath} className="rounded-md p-1 text-muted hover:bg-surface md:hidden" aria-label="Back to conversations"><ArrowLeft className="size-5" /></Link>
-              {active.kind === "direct" ? <Avatar p={byId.get(active.other_id ?? "")} size={9} /> : <span className="grid size-9 place-items-center rounded-md bg-surface text-navy-700"><Icon className="size-[18px]" /></span>}
+              {active.kind === "direct" ? <Avatar p={byId.get(active.other_id ?? "")} size={9} /> : active.kind === "company" && companyLogos[active.id] ? <CompanyLogo company={companyLogos[active.id]} size="md" className="border border-line" /> : <span className="grid size-9 place-items-center rounded-md bg-surface text-navy-700"><Icon className="size-[18px]" /></span>}
               <div className="min-w-0 flex-1"><div className="truncate font-semibold text-navy-900">{active.title}</div>
                 <div className="truncate text-[12px] text-muted">{active.kind === "group" ? `${members.length} members` : active.kind === "company" ? `${active.member_count ?? 0} people · Company group` : active.subtitle}</div></div>
               {active.kind === "group" && <Button size="sm" variant="ghost" onClick={() => setDialog("info")}><Users /> Members</Button>}

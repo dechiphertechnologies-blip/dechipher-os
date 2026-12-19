@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { date } from "@/lib/format";
 import { Markdown } from "@/components/work-tool/chat";
 import { ACTION_KINDS, ACTION_STATUS, OUTCOME_LABEL, QUERY_STATUS } from "@/lib/staff-relations";
-import { ReplyToQuery, WithdrawQuery, DecisionForm, DecideAction, WithdrawAction, Acknowledge, ExitChecklist } from "@/components/hr/relations-forms";
+import { ReplyToQuery, WithdrawQuery, DecisionForm, DecideAction, WithdrawAction, Acknowledge, ExitChecklist, QueryLockToggle } from "@/components/hr/relations-forms";
 
 type P = { first_name: string; last_name: string; job_title?: string | null } | null;
 const nm = (p: unknown) => { const x = p as P; return x ? `${x.first_name} ${x.last_name}` : "—"; };
@@ -60,6 +60,9 @@ export async function QueryDetail({ id, s, hrView }: { id: string; s: SessionCon
         )}
       </div>
       <div className="flex flex-col gap-4">
+        {hrView && (isHr(s) || s.employee.role?.key === "ceo") && !mine && (q.status === "open" || q.lock_access) && (
+          <QueryLockToggle queryId={q.id} locked={!!q.lock_access && q.status === "open"} open={q.status === "open"} />
+        )}
         {hrView && isHr(s) && !mine && (q.status === "open" || q.status === "responded") && (
           <Card><CardHeader title="Decide" description={q.status === "open" && !overdue ? "Best to wait for the reply or the deadline." : "Consider the reply, then choose the outcome."} />
             <DecisionForm employee={{ id: emp.id, name: nm(emp), jobTitle: emp.job_title }} query={{ id: q.id, subject: q.subject, date: q.created_at.slice(0, 10) }}

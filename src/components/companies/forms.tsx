@@ -96,8 +96,8 @@ const SLOTS: { kind: LogoKind; label: string; hint: string }[] = [
 ];
 
 /** The three logo slots a company can fill. */
-export function CompanyLogos({ company }: { company: Company }) {
-  return <div className="space-y-5">{SLOTS.map((s) => <CompanyLogoUpload key={s.kind} company={company} {...s} />)}</div>;
+export function CompanyLogos({ company, only }: { company: Company; only?: LogoKind[] }) {
+  return <div className="space-y-5">{SLOTS.filter((s) => !only || only.includes(s.kind)).map((s) => <CompanyLogoUpload key={s.kind} company={company} {...s} />)}</div>;
 }
 
 function CompanyLogoUpload({ company, kind, label, hint }: { company: Company; kind: LogoKind; label: string; hint: string }) {

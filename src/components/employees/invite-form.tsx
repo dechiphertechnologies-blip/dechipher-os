@@ -7,9 +7,10 @@ import { SubmitButton, FormMessage } from "@/components/ui/form";
 import { Card, CardHeader, CardBody } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ShareLink } from "./share-link";
+import { CompanyLogo } from "@/components/companies/company-logo";
 
 type Opt = { id: string; name: string; company_id?: string };
-type CompanyOpt = { id: string; name: string; short_code: string; is_home: boolean };
+type CompanyOpt = { id: string; name: string; short_code: string; is_home: boolean; logo_url: string | null; brand_color: string };
 export type InvitePrefill = { position_id: string; job_title: string; department_id: string | null; role_id: string | null; first_name: string; last_name: string };
 export function InviteForm({ departments, roles, managers, canAssignRole, canGrantSuperAdmin, defaultManager, prefill, companies = [], defaultCompany }: {
   prefill?: InvitePrefill;
@@ -50,7 +51,7 @@ export function InviteForm({ departments, roles, managers, canAssignRole, canGra
                 {companies.map((c) => (
                   <label key={c.id} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-[13px] font-medium transition ${c.id === companyId ? "border-navy-700 bg-navy-50 text-navy-900 ring-1 ring-navy-700" : "border-line text-ink-2 hover:bg-surface"}`}>
                     <input type="radio" name="company_id" value={c.id} checked={c.id === companyId} onChange={() => setCompanyId(c.id)} className="accent-navy-800" />
-                    {c.name}
+                    <CompanyLogo company={c} size="sm" />{c.name}
                   </label>
                 ))}
               </div>

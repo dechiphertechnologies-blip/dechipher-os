@@ -9,7 +9,7 @@ const SIZES = { sm: "size-7 text-[10px]", md: "size-9 text-[12px]", lg: "size-14
 export function CompanyLogo({ company, size = "md", className }: { company: Pick<CompanyBrand, "name" | "logo_url" | "brand_color" | "is_home">; size?: keyof typeof SIZES; className?: string }) {
   return (
     <span className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-white p-[3px] font-display font-extrabold", SIZES[size], className)} style={{ color: company.brand_color }}>
-      {company.is_home ? <LogoMark className="h-full w-auto" /> : company.logo_url ? <img src={company.logo_url} alt={company.name} className="max-h-full max-w-full object-contain" /> : initials(company.name)}
+      {company.logo_url ? <img src={company.logo_url} alt={company.name} className="max-h-full max-w-full object-contain" /> : company.is_home ? <LogoMark className="h-full w-auto" /> : initials(company.name)}
     </span>
   );
 }

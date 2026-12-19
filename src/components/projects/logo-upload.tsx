@@ -11,7 +11,7 @@ import { ProjectLogo } from "./project-logo";
 const TYPES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/svg+xml": "svg" };
 
-export function LogoUpload({ project }: { project: { id: string; name: string; logo_url: string | null } }) {
+export function LogoUpload({ project, compact }: { project: { id: string; name: string; logo_url: string | null }; compact?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -42,20 +42,24 @@ export function LogoUpload({ project }: { project: { id: string; name: string; l
     setMsg({ ok: true, text: "Logo removed." }); router.refresh();
   }
 
+  const controls = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button asChild variant="outline" size={compact ? "sm" : "md"} disabled={busy}>
+        <label className="cursor-pointer">
+          <ImagePlus /> {busy ? "Saving…" : project.logo_url ? (compact ? "Replace" : "Replace logo") : (compact ? "Upload" : "Upload logo")}
+          <input id={`logo-file-${project.id}`} type="file" accept={TYPES.join(",")} className="sr-only" onChange={pick} disabled={busy} />
+        </label>
+      </Button>
+      {project.logo_url && <Button type="button" variant="ghost" size={compact ? "sm" : "md"} onClick={remove} disabled={busy} aria-label="Remove logo"><Trash2 />{compact ? null : " Remove"}</Button>}
+    </div>
+  );
+  if (compact) return <div className="flex flex-col items-end gap-1">{controls}{msg && <p className={`text-[11.5px] ${msg.ok ? "text-emerald-700" : "text-brand-red"}`}>{msg.text}</p>}</div>;
   return (
     <Card>
       <CardHeader title="Project logo" description="Shown beside the project everywhere in DECHIPHER OS and on the client portal. Square images work best (PNG, JPG, WebP or SVG, up to 2 MB)." />
       <CardBody className="flex flex-wrap items-center gap-4">
         <ProjectLogo project={project} size="lg" />
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline" disabled={busy}>
-            <label className="cursor-pointer">
-              <ImagePlus /> {busy ? "Saving…" : project.logo_url ? "Replace logo" : "Upload logo"}
-              <input id="logo-file" type="file" accept={TYPES.join(",")} className="sr-only" onChange={pick} disabled={busy} />
-            </label>
-          </Button>
-          {project.logo_url && <Button type="button" variant="ghost" onClick={remove} disabled={busy}><Trash2 /> Remove</Button>}
-        </div>
+        {controls}
         {msg && <p className={`w-full text-[12.5px] ${msg.ok ? "text-emerald-700" : "text-brand-red"}`}>{msg.text}</p>}
       </CardBody>
     </Card>

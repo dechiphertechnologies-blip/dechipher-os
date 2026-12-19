@@ -4,7 +4,7 @@ import { ago } from "@/lib/format";
 import type { TaskDetailData } from "@/components/tasks/task-detail";
 import type { TaskItem, TaskUpdate } from "@/components/tasks/types";
 
-type Row = Omit<TaskItem, "sub_total" | "sub_done" | "project_name"> & { project?: { name: string } | null };
+type Row = Omit<TaskItem, "sub_total" | "sub_done" | "project_name" | "project_logo"> & { project?: { name: string; logo_url?: string | null } | null };
 
 /** Adds subtask counts and project names; returns only top-level tasks. */
 export function shapeTasks(rows: Row[]): TaskItem[] {
@@ -15,7 +15,7 @@ export function shapeTasks(rows: Row[]): TaskItem[] {
     subs.set(r.parent_id, s);
   }
   return rows.filter((r) => !r.parent_id).map(({ project, ...r }) => ({
-    ...r, project_name: project?.name ?? null, sub_total: subs.get(r.id)?.t ?? 0, sub_done: subs.get(r.id)?.d ?? 0,
+    ...r, project_name: project?.name ?? null, project_logo: project?.logo_url ?? null, sub_total: subs.get(r.id)?.t ?? 0, sub_done: subs.get(r.id)?.d ?? 0,
   }));
 }
 
