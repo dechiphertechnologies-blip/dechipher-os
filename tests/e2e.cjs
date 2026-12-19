@@ -28,7 +28,10 @@ async function login(browser, email) {
 
   // ---- CEO
   const { ctx: ceoCtx, page } = await login(browser, "daniel.mensah@dechipher.demo");
-  await page.locator("main h1").waitFor(); ok("CEO lands on executive dashboard", (await page.textContent("h1")).includes("Daniel"));
+  await page.locator("main h1").waitFor(); ok("CEO lands on the welcome page", (await page.textContent("main h1")).includes("Welcome, Daniel"));
+  await page.screenshot({ path: SHOTS + "01-welcome.png", fullPage: true });
+  await page.goto(BASE + "/executive"); await page.locator("main h1").waitFor();
+  ok("CEO opens executive dashboard", (await page.textContent("main h1")).includes("Executive dashboard"));
   await page.waitForSelector(".recharts-bar-rectangle");
   await page.screenshot({ path: SHOTS + "02-dashboard.png", fullPage: true });
   ok("Finance nav visible to CEO", await page.locator("aside a[href='/finance']").count() > 0);
@@ -102,7 +105,8 @@ async function login(browser, email) {
 
   // ---- Developer
   const dev = await login(browser, "kofi.owusu@dechipher.demo");
-  await dev.page.waitForURL(/workspace/); await dev.page.locator("main h1").waitFor(); ok("developer redirected to workspace", dev.page.url().endsWith("/workspace"));
+  await dev.page.locator("main h1").waitFor(); ok("developer lands on the welcome page", (await dev.page.textContent("main h1")).includes("Welcome, Kofi"));
+  ok("no Executive dashboard for developer", await dev.page.locator("aside a[href='/executive']").count() === 0);
   ok("no Finance in developer nav", await dev.page.locator("aside a[href='/finance']").count() === 0);
   ok("no Administration in developer nav", await dev.page.locator("aside a[href='/admin']").count() === 0);
   await dev.page.locator("button[aria-label^='Notifications']").click();
@@ -134,7 +138,7 @@ async function login(browser, email) {
   ok("HR cannot pick Super Administrator", await hr.page.goto(BASE + "/hr/employees/new").then(() => hr.page.locator("select[name=role_id]").waitFor()).then(() => hr.page.locator("select[name=role_id] option", { hasText: "Super Administrator" }).count()) === 0);
   const c2 = await browser.newContext(); const p2 = await c2.newPage();
   await p2.goto(BASE + "/login"); await p2.fill("#email", "efua.mensah@dechipher.demo"); await p2.fill("#password", "Welcome#2026x");
-  await Promise.all([p2.waitForURL(/workspace/), p2.click("button[type=submit]")]);
+  await Promise.all([p2.waitForURL((u) => !u.pathname.startsWith("/login")), p2.click("button[type=submit]")]);
   ok("new employee can sign in", true);
 
   // sign out

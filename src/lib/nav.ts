@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  LayoutDashboard, UserCircle2, FolderKanban, ListChecks, MessagesSquare, Video, Landmark, Wallet,
+  LayoutDashboard, Home, UserCircle2, FolderKanban, ListChecks, MessagesSquare, Video, Landmark, Wallet,
   Users, FileText, FileSignature, Handshake, FlaskConical, Cog, BarChart3, ShieldCheck, Settings, Sparkles, Building2, CalendarDays, Bot, Receipt, Gavel,
 } from "lucide-react";
 
@@ -17,7 +17,8 @@ export type NavItem = {
 };
 
 export const NAV: NavItem[] = [
-  { key: "overview", label: "Overview", href: "/", icon: LayoutDashboard, status: "live", group: "Workspace" },
+  { key: "overview", label: "Overview", href: "/", icon: Home, status: "live", group: "Workspace" },
+  { key: "executive", label: "Executive dashboard", href: "/executive", icon: LayoutDashboard, anyOf: ["dashboard.executive"], status: "live", group: "Workspace" },
   { key: "workspace", label: "My Workspace", href: "/workspace", icon: UserCircle2, status: "live", group: "Workspace" },
   { key: "projects", label: "Projects", href: "/projects", icon: FolderKanban, status: "live", group: "Workspace" },
   { key: "tasks", label: "Tasks", href: "/tasks", icon: ListChecks, status: "live", group: "Workspace" },

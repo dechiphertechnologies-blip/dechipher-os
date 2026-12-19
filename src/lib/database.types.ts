@@ -2443,6 +2443,9 @@ isOneToOne: false
 "review_task":
 { Args: { "p_approve": boolean,"p_note"?: string,"p_task": string }; Returns: undefined
                            },
+"company_overview":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "can_work_on_task":
 { Args: { "p_task": string }; Returns: boolean
                            },

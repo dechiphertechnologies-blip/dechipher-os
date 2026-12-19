@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
@@ -11,7 +11,12 @@ const sora = localFont({ src: "./fonts/Sora-Variable.woff2", weight: "100 800", 
 export const metadata: Metadata = {
   title: { default: "DECHIPHER OS", template: "%s · DECHIPHER OS" },
   description: "One company. One operating system. Complete operational visibility.",
+  applicationName: "DECHIPHER OS",
+  // Installed on a phone, the app opens full screen with the company logo as its icon
+  appleWebApp: { capable: true, title: "Dechipher", statusBarStyle: "default" },
 };
+
+export const viewport: Viewport = { themeColor: "#12225D" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
