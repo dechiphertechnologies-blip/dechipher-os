@@ -4,7 +4,8 @@ import { writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
 /* Email from the company Gmail (dechiphertechnologies@gmail.com).
-   Needs two Netlify environment variables, entered by the owner in Netlify (never in chat):
+   Needs two secrets on the Cloudflare worker (Workers & Pages > dechipher-os > Settings > Variables and Secrets),
+   entered by the owner in the dashboard (never in chat):
      GMAIL_USER          dechiphertechnologies@gmail.com
      GMAIL_APP_PASSWORD  a 16-character Google "app password" (requires 2-Step Verification)
    Without them, nothing is sent and the app carries on (in-app notifications still work). */
@@ -23,7 +24,7 @@ function getTransport() {
 export const emailConfigured = () => !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) || !!process.env.EMAIL_OUTBOX_DIR;
 
 export function siteUrl() {
-  return (process.env.URL || process.env.NEXT_PUBLIC_SITE_URL || "https://dechipher-os.netlify.app").replace(/\/$/, "");
+  return (process.env.URL || process.env.NEXT_PUBLIC_SITE_URL || "https://dechipher-os.dechipher.workers.dev").replace(/\/$/, "");
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
