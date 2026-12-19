@@ -11,7 +11,8 @@ import { requireSession } from "@/lib/auth";
 import type { ActionState } from "@/components/ui/form";
 import { dbError, emptyToNull, zodToState } from "./_util";
 import { date } from "@/lib/format";
-import { validatePhoto, storeKycPhoto } from "@/lib/kyc";
+import { validatePhoto, storeKycPhoto, storeStaffDoc } from "@/lib/kyc";
+import { StaffDetailsSchema, validateDoc } from "@/lib/staff-details";
 import { emailInvitation } from "@/lib/notify-email";
 
 export type InviteState = (ActionState & { link?: string; name?: string; email?: string; phone?: string; emailed?: boolean }) | null;
@@ -166,12 +167,20 @@ const AcceptSchema = z.object({
 
 /** Creates the login, employee record, private details and payroll bank details in one go. */
 export async function acceptInvitation(_: ActionState, fd: FormData): Promise<ActionState> {
-  const { photo, ...fields } = Object.fromEntries(fd);
+  const { photo, id_document, cv, ...fields } = Object.fromEntries(fd);
   const parsed = AcceptSchema.safeParse(fields);
-  const photoError = validatePhoto(photo);
-  if (!parsed.success) { const st = zodToState(parsed.error); if (photoError && st) st.fieldErrors = { ...st.fieldErrors, photo: photoError }; return st; }
-  if (photoError) return { ok: false, error: photoError, fieldErrors: { photo: photoError } };
+  const details = StaffDetailsSchema.safeParse(fields);
+  const fileErrors = Object.fromEntries(Object.entries({
+    photo: validatePhoto(photo), id_document: validateDoc(id_document, "ID", true), cv: validateDoc(cv, "CV", true),
+  }).filter(([, e]) => e)) as Record<string, string>;
+  if (!parsed.success || !details.success || Object.keys(fileErrors).length) {
+    const fieldErrors = {
+      ...(parsed.success ? {} : zodToState(parsed.error)?.fieldErrors), ...(details.success ? {} : zodToState(details.error)?.fieldErrors), ...fileErrors,
+    };
+    return { ok: false, error: "Some details need attention. The highlighted step shows what to fix.", fieldErrors };
+  }
   const d = parsed.data;
+  const x = details.data;
   const admin = createAdminClient();
 
   const { data: inv } = await admin.from("employee_invitations").select("*").eq("token_hash", hashToken(d.token)).maybeSingle();
@@ -208,11 +217,13 @@ export async function acceptInvitation(_: ActionState, fd: FormData): Promise<Ac
     return { ok: false, error: `Could not create your profile: ${dbError(empErr)}` };
   }
 
+  const [idDoc, cvDoc] = await Promise.all([storeStaffDoc(emp.id, "id", id_document as File), storeStaffDoc(emp.id, "cv", cv as File)]);
   await Promise.all([
     admin.from("employee_personal").insert({
       employee_id: emp.id, date_of_birth: d.date_of_birth, gender: d.gender, residential_address: d.residential_address, state_of_origin: d.state_of_origin,
       emergency_contact_name: d.emergency_contact_name, emergency_contact_relationship: d.emergency_contact_relationship,
       emergency_contact_phone: d.emergency_contact_phone,
+      ...x, id_document_path: "path" in idDoc ? idDoc.path : null, cv_path: "path" in cvDoc ? cvDoc.path : null,
     }),
     admin.from("employee_compensation").insert({
       employee_id: emp.id, base_salary: inv.base_salary ?? 0, monthly_allowances: inv.monthly_allowances ?? 0, currency: "NGN",

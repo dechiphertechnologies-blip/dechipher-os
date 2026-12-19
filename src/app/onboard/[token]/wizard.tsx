@@ -8,14 +8,17 @@ import { FormMessage } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { NG_BANKS, NG_STATES, RELATIONSHIPS } from "@/lib/ng";
 import { PhotoCapture } from "@/components/employees/photo-capture";
+import { PersonalFields, KinGuarantorFields, DocumentFields } from "@/components/employees/staff-details-fields";
 import { label } from "@/lib/format";
 import { cn } from "@/lib/utils";
 const naira = (n: number) => "₦" + n.toLocaleString("en-NG", { maximumFractionDigits: 2 });
 
 const STEPS = [
   { key: "role", title: "Your role", fields: [] as string[] },
-  { key: "about", title: "About you", fields: ["phone", "date_of_birth", "gender", "residential_address", "state_of_origin", "bio"] },
-  { key: "emergency", title: "Emergency contact", fields: ["emergency_contact_name", "emergency_contact_relationship", "emergency_contact_phone"] },
+  { key: "about", title: "About you", fields: ["phone", "date_of_birth", "gender", "residential_address", "state_of_origin", "marital_status", "lga", "bio"] },
+  { key: "contacts", title: "Contacts", fields: ["emergency_contact_name", "emergency_contact_relationship", "emergency_contact_phone",
+    "next_of_kin_name", "next_of_kin_relationship", "next_of_kin_phone", "next_of_kin_address", "guarantor_name", "guarantor_occupation", "guarantor_phone", "guarantor_address"] },
+  { key: "documents", title: "ID & education", fields: ["nin", "id_document_type", "id_document", "highest_qualification", "qualification_year", "institution", "cv"] },
   { key: "bank", title: "Pay & account", fields: ["salary_confirm", "bank_name", "bank_account_number", "bank_account_name"] },
   { key: "photo", title: "Your photo", fields: ["photo"] },
   { key: "security", title: "Password", fields: ["password", "confirm", "consent"] },
@@ -57,7 +60,7 @@ export function OnboardingWizard({ token, invite }: { token: string; invite: Inv
   return (
     <div>
       {/* progress */}
-      <ol className="mb-7 grid grid-cols-6 gap-2" aria-label="Setup progress">
+      <ol className="mb-7 grid grid-cols-7 gap-2" aria-label="Setup progress">
         {STEPS.map((s, i) => (
           <li key={s.key} aria-current={i === step ? "step" : undefined}>
             <div className={cn("h-1 rounded-full transition-colors duration-500", i <= step ? "bg-brand-orange" : "bg-line")} />
@@ -76,7 +79,7 @@ export function OnboardingWizard({ token, invite }: { token: string; invite: Inv
           <p className="mt-1 text-[13px] text-muted">HR has set these details. If anything is wrong, let them know before continuing.</p>
           <dl className="mt-6 grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2">
             {[["Name", `${invite.first_name} ${invite.last_name}`], ["Work email (your username)", invite.email], ["Job title", invite.job_title],
-              ["Department", invite.department ?? "—"], ["Access level", invite.role], ["Employment", label(invite.employment_type)], ["Start date", invite.hire_label],
+              ["Company", invite.company.name], [invite.company.is_home ? "Department" : "Unit", invite.department ?? "—"], ["Access level", invite.role], ["Employment", label(invite.employment_type)], ["Start date", invite.hire_label],
               ["Link expires", invite.expires_label]].map(([k, v]) => (
               <div key={k} className="bg-white px-4 py-3"><dt className="text-[11.5px] text-muted">{k}</dt><dd className="mt-0.5 break-words font-medium text-ink">{v}</dd></div>
             ))}
@@ -94,21 +97,31 @@ export function OnboardingWizard({ token, invite }: { token: string; invite: Inv
           <Field label="State of origin" required error={fe.state_of_origin}>
             <Select name="state_of_origin" required defaultValue=""><option value="" disabled>Select…</option>{NG_STATES.map((s) => <option key={s}>{s}</option>)}</Select>
           </Field>
+          <PersonalFields fe={fe} />
           <Field label="Residential address" required error={fe.residential_address} className="sm:col-span-2"><Input name="residential_address" required minLength={8} placeholder="House number, street, area, city" /></Field>
           <Field label="Short bio (optional)" className="sm:col-span-2" hint="Shown on your directory profile"><Textarea name="bio" rows={2} maxLength={600} placeholder="What you do and what you care about" /></Field>
         </div>
 
         <div ref={(el) => { panels.current[2] = el; }} hidden={step !== 2} className="grid gap-4 p-6 sm:grid-cols-2 sm:p-8">
-          <div className="sm:col-span-2"><h2 className="font-display text-[22px] font-bold text-navy-900">Emergency contact</h2>
-            <p className="mt-1 text-[13px] text-muted">Who should we call if something happens at work? Only HR can see this.</p></div>
+          <div className="sm:col-span-2"><h2 className="font-display text-[22px] font-bold text-navy-900">Emergency contact, next of kin and guarantor</h2>
+            <p className="mt-1 text-[13px] text-muted">Only you and HR can see these.</p></div>
+          <div className="sm:col-span-2 mt-1 text-[12px] font-semibold uppercase tracking-wide text-muted">Emergency contact</div>
+          <p className="sm:col-span-2 -mt-2 text-[12px] text-muted">Who should we call if something happens at work?</p>
           <Field label="Full name" required error={fe.emergency_contact_name} className="sm:col-span-2"><Input name="emergency_contact_name" required minLength={3} /></Field>
           <Field label="Relationship" required error={fe.emergency_contact_relationship}>
             <Select name="emergency_contact_relationship" required defaultValue=""><option value="" disabled>Select…</option>{RELATIONSHIPS.map((r) => <option key={r}>{r}</option>)}</Select>
           </Field>
           <Field label="Phone number" required error={fe.emergency_contact_phone}><Input name="emergency_contact_phone" type="tel" required pattern="(\+?234|0)[789][01][0-9 \-]{8,11}" placeholder="0803 123 4567" /></Field>
+          <KinGuarantorFields fe={fe} />
         </div>
 
         <div ref={(el) => { panels.current[3] = el; }} hidden={step !== 3} className="grid gap-4 p-6 sm:grid-cols-2 sm:p-8">
+          <div className="sm:col-span-2"><h2 className="font-display text-[22px] font-bold text-navy-900">ID and education</h2>
+            <p className="mt-1 text-[13px] text-muted">HR uses these to verify who you are and to keep your staff file complete. Only you and HR can see them.</p></div>
+          <DocumentFields fe={fe} />
+        </div>
+
+        <div ref={(el) => { panels.current[4] = el; }} hidden={step !== 4} className="grid gap-4 p-6 sm:grid-cols-2 sm:p-8">
           <div className="sm:col-span-2"><h2 className="font-display text-[22px] font-bold text-navy-900">Your pay and salary account</h2>
             <p className="mt-1 flex items-start gap-1.5 text-[13px] text-muted"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" /> Used only for payroll. Visible to you, HR and authorised payroll staff, nobody else.</p></div>
           {invite.base_salary != null && (
@@ -134,13 +147,13 @@ export function OnboardingWizard({ token, invite }: { token: string; invite: Inv
           <Field label="Account name" required error={fe.bank_account_name} hint="Exactly as it appears at your bank"><Input name="bank_account_name" required minLength={3} /></Field>
         </div>
 
-        <div ref={(el) => { panels.current[4] = el; }} hidden={step !== 4} className="grid gap-4 p-6 sm:p-8">
+        <div ref={(el) => { panels.current[5] = el; }} hidden={step !== 5} className="grid gap-4 p-6 sm:p-8">
           <div><h2 className="font-display text-[22px] font-bold text-navy-900">Your photo (KYC)</h2>
             <p className="mt-1 text-[13px] text-muted">A clear photo of you, for identity verification. Once HR approves it, it becomes your profile picture.</p></div>
           <PhotoCapture required error={fe.photo} />
         </div>
 
-        <div ref={(el) => { panels.current[5] = el; }} hidden={step !== 5} className="grid gap-4 p-6 sm:p-8">
+        <div ref={(el) => { panels.current[6] = el; }} hidden={step !== 6} className="grid gap-4 p-6 sm:p-8">
           <div><h2 className="font-display text-[22px] font-bold text-navy-900">Create your password</h2>
             <p className="mt-1 text-[13px] text-muted">You&apos;ll sign in with <span className="font-medium text-ink">{invite.email}</span> and this password.</p></div>
           <Field label="Password" required error={fe.password} hint="At least 10 characters, with letters and numbers">

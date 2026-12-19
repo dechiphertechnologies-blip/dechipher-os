@@ -2,21 +2,21 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Hash, Users, MessageCircle, FolderKanban, Plus, Search, Send, Pencil, Trash2, UserPlus, LogOut, X } from "lucide-react";
+import { ArrowLeft, Building2, Hash, Users, MessageCircle, FolderKanban, Plus, Search, Send, Pencil, Trash2, UserPlus, LogOut, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export type Conversation = {
-  id: string; kind: "direct" | "group" | "department" | "project"; title: string | null; subtitle: string | null; other_id: string | null;
+  id: string; kind: "direct" | "group" | "department" | "project" | "company"; title: string | null; subtitle: string | null; other_id: string | null;
   last_message_at: string | null; last_body: string | null; last_sender: string | null; unread: number; member_count: number | null;
 };
 export type ChatMessage = { id: string; conversation_id: string; sender_id: string | null; body: string; created_at: string; edited_at: string | null; deleted_at: string | null };
 export type Person = { id: string; name: string; first_name: string; job_title: string | null; avatar_url: string | null; department: string | null };
 
-const KIND_ICON = { direct: MessageCircle, group: Users, department: Hash, project: FolderKanban };
+const KIND_ICON = { direct: MessageCircle, group: Users, department: Hash, project: FolderKanban, company: Building2 };
 const SECTIONS: { kind: Conversation["kind"]; label: string }[] = [
-  { kind: "direct", label: "Direct messages" }, { kind: "group", label: "Groups" }, { kind: "department", label: "Department" }, { kind: "project", label: "Projects" },
+  { kind: "company", label: "Company groups" }, { kind: "direct", label: "Direct messages" }, { kind: "group", label: "Groups" }, { kind: "department", label: "Department" }, { kind: "project", label: "Projects" },
 ];
 const time = (d: string) => new Date(d).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
 const day = (d: string) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Lagos" });
@@ -37,8 +37,17 @@ function Avatar({ p, size = 8 }: { p?: Person; size?: number }) {
   return <span className={cn(cls, "grid shrink-0 place-items-center rounded-full bg-navy-100 font-semibold text-navy-800")}>{p ? p.name.split(" ").map((x) => x[0]).slice(0, 2).join("") : "?"}</span>;
 }
 
-export function ChatApp({ me, conversations, active, initialMessages, members, people }: {
+export function ChatApp({ me, conversations, active, initialMessages, members, people, names = [], basePath = "/communication", canStart = true, title = "Communication", frameClassName }: {
   me: string; conversations: Conversation[]; active: Conversation | null; initialMessages: ChatMessage[]; members: string[]; people: Person[];
+  /** extra people to show names for (e.g. Dechipher staff posting in a venture's company group); not offered in pickers */
+  names?: Person[];
+  /** where this chat lives: the OS (/communication) or a venture portal (/team/chat) */
+  basePath?: string;
+  /** whether the person can start direct messages and groups (venture staff cannot) */
+  canStart?: boolean;
+  title?: string;
+  /** size and position of the chat frame; defaults to filling the OS content area */
+  frameClassName?: string;
 }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -52,7 +61,7 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
   const [sending, setSending] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const activeId = active?.id ?? null;
-  const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+  const byId = useMemo(() => new Map([...names, ...people].map((p) => [p.id, p])), [people, names]);
 
   useEffect(() => { setInbox(conversations); }, [conversations]);
   useEffect(() => { setMsgs(initialMessages); }, [initialMessages]);
@@ -136,14 +145,16 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
   const Icon = active ? KIND_ICON[active.kind] : MessageCircle;
 
   return (
-    <div className="-mx-4 -my-6 flex h-[calc(100dvh-3.5rem)] overflow-hidden bg-white sm:-mx-6 lg:-mx-8">
+    <div className={frameClassName ?? "-mx-4 -my-6 flex h-[calc(100dvh-3.5rem)] overflow-hidden bg-white sm:-mx-6 lg:-mx-8"}>
       {/* Inbox */}
       <aside className={cn("flex w-full shrink-0 flex-col border-r border-line md:w-[320px]", active && "hidden md:flex")}>
         <div className="px-4 pb-2 pt-4">
-          <h1 className="font-display text-[18px] font-bold text-navy-900">Communication</h1>
+          <h1 className="font-display text-[18px] font-bold text-navy-900">{title}</h1>
           <div className="mt-2 grid grid-cols-2 gap-1.5">
+            {canStart && <>
             <Button size="sm" variant="accent" onClick={() => setDialog("dm")} aria-label="New message"><Plus /> New message</Button>
             <Button size="sm" variant="outline" onClick={() => setDialog("group")} aria-label="New group"><Users /> New group</Button>
+            </>}
           </div>
         </div>
         <div className="px-4 pb-3"><div className="relative"><Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
@@ -159,7 +170,7 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
                 {items.map((c) => {
                   const I = KIND_ICON[c.kind]; const other = c.other_id ? byId.get(c.other_id) : undefined;
                   return (
-                    <Link key={c.id} href={`/communication?c=${c.id}`} scroll={false}
+                    <Link key={c.id} href={`${basePath}?c=${c.id}`} scroll={false}
                       className={cn("mx-2 flex items-center gap-2.5 rounded-md px-2 py-2", c.id === activeId ? "bg-navy-50" : "hover:bg-surface")}>
                       {c.kind === "direct" ? <Avatar p={other} /> : <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface text-navy-700"><I className="size-4" /></span>}
                       <span className="min-w-0 flex-1">
@@ -192,10 +203,10 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
         ) : (
           <>
             <header className="flex items-center gap-3 border-b border-line px-4 py-3">
-              <Link href="/communication" className="rounded-md p-1 text-muted hover:bg-surface md:hidden" aria-label="Back to conversations"><ArrowLeft className="size-5" /></Link>
+              <Link href={basePath} className="rounded-md p-1 text-muted hover:bg-surface md:hidden" aria-label="Back to conversations"><ArrowLeft className="size-5" /></Link>
               {active.kind === "direct" ? <Avatar p={byId.get(active.other_id ?? "")} size={9} /> : <span className="grid size-9 place-items-center rounded-md bg-surface text-navy-700"><Icon className="size-[18px]" /></span>}
               <div className="min-w-0 flex-1"><div className="truncate font-semibold text-navy-900">{active.title}</div>
-                <div className="truncate text-[12px] text-muted">{active.kind === "group" ? `${members.length} members` : active.subtitle}</div></div>
+                <div className="truncate text-[12px] text-muted">{active.kind === "group" ? `${members.length} members` : active.kind === "company" ? `${active.member_count ?? 0} people · Company group` : active.subtitle}</div></div>
               {active.kind === "group" && <Button size="sm" variant="ghost" onClick={() => setDialog("info")}><Users /> Members</Button>}
             </header>
             <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">

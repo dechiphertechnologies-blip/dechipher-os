@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { IdCard, Bell } from "lucide-react";
+import { IdCard, Bell, AlertTriangle, MessagesSquare } from "lucide-react";
 import { requireTeamSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { loadCardView } from "@/lib/idcards";
@@ -15,12 +15,14 @@ export default async function TeamHome() {
   const s = await requireTeamSession();
   const e = s.employee;
   const supabase = await createClient();
-  const [v, { data: manager }, { data: notes }, { data: kyc }] = await Promise.all([
+  const [v, { data: manager }, { data: notes }, { data: kyc }, { data: missingRaw }] = await Promise.all([
     loadCardView(e.id),
     e.manager_id ? supabase.from("employees").select("first_name,last_name,job_title").eq("id", e.manager_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("notifications").select("id,title,body,created_at,is_read").eq("recipient_id", e.id).order("created_at", { ascending: false }).limit(6),
     supabase.from("employee_personal").select("kyc_status,kyc_note").eq("employee_id", e.id).maybeSingle(),
+    supabase.rpc("missing_staff_details", { p_employee: e.id }),
   ]);
+  const missing = (missingRaw as string[] | null) ?? [];
   const kycStatus = kyc?.kyc_status ?? "missing";
   const card = v?.card;
   const rows: [string, React.ReactNode][] = [
@@ -34,6 +36,18 @@ export default async function TeamHome() {
   ];
   return (
     <div className="space-y-6">
+      {missing.length > 0 && (
+        <Link href="/team/details" className="flex items-center gap-3 rounded-lg border border-[var(--accent)]/50 bg-white px-4 py-3 hover:bg-surface">
+          <AlertTriangle className="size-5 shrink-0 text-[var(--accent)]" />
+          <span className="min-w-0 flex-1 text-[13px] text-ink-2"><b className="text-ink">Complete your staff record.</b> HR still needs: {missing.slice(0, 5).join(", ")}{missing.length > 5 ? ` and ${missing.length - 5} more` : ""}.</span>
+          <span className="shrink-0 text-[12.5px] font-medium text-navy-700">Complete now →</span>
+        </Link>
+      )}
+      <Link href="/team/chat" className="flex items-center gap-3 rounded-lg border border-line bg-white px-4 py-3 hover:bg-surface">
+        <MessagesSquare className="size-5 shrink-0 text-navy-700" />
+        <span className="min-w-0 flex-1 text-[13px] text-ink-2"><b className="text-ink">{s.company.name} group chat.</b> Talk to everyone at {s.company.name} and to Dechipher HR.</span>
+        <span className="shrink-0 text-[12.5px] font-medium text-navy-700">Open →</span>
+      </Link>
       <div>
         <h1 className="font-display text-[22px] font-bold text-ink">Welcome, {e.first_name}</h1>
         <p className="mt-1 text-[13.5px] text-muted">Your {s.company.name} staff record and ID card. HR services are run by Dechipher Technologies.</p>

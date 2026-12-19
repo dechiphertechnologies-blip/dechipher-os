@@ -343,14 +343,14 @@ isOneToOne: false
                   ]
                 },"conversations": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"department_id": string | null,"direct_key": string | null,"id": string,"kind": Database["public"]['Enums']["conversation_kind"],"last_message_at": string | null,"name": string | null,"project_id": string | null
+                    "created_at": string,"created_by": string | null,"department_id": string | null,"direct_key": string | null,"id": string,"kind": Database["public"]['Enums']["conversation_kind"],"last_message_at": string | null,"name": string | null,"project_id": string | null,"company_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"direct_key"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["conversation_kind"],"last_message_at"?: string | null,"name"?: string | null,"project_id"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"direct_key"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["conversation_kind"],"last_message_at"?: string | null,"name"?: string | null,"project_id"?: string | null,"company_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"direct_key"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["conversation_kind"],"last_message_at"?: string | null,"name"?: string | null,"project_id"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"direct_key"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["conversation_kind"],"last_message_at"?: string | null,"name"?: string | null,"project_id"?: string | null,"company_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -531,14 +531,14 @@ isOneToOne: false
                   ]
                 },"employee_personal": {
                   Row: {
-                    "date_of_birth": string | null,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"emergency_contact_relationship": string | null,"employee_id": string,"gender": string | null,"kyc_note": string | null,"kyc_photo_path": string | null,"kyc_reviewed_at": string | null,"kyc_reviewed_by": string | null,"kyc_status": Database["public"]['Enums']["kyc_status"],"kyc_submitted_at": string | null,"residential_address": string | null,"state_of_origin": string | null,"updated_at": string
+                    "date_of_birth": string | null,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"emergency_contact_relationship": string | null,"employee_id": string,"gender": string | null,"kyc_note": string | null,"kyc_photo_path": string | null,"kyc_reviewed_at": string | null,"kyc_reviewed_by": string | null,"kyc_status": Database["public"]['Enums']["kyc_status"],"kyc_submitted_at": string | null,"residential_address": string | null,"state_of_origin": string | null,"updated_at": string,"nin": string | null,"marital_status": string | null,"lga": string | null,"id_document_type": string | null,"id_document_path": string | null,"next_of_kin_name": string | null,"next_of_kin_relationship": string | null,"next_of_kin_phone": string | null,"next_of_kin_address": string | null,"guarantor_name": string | null,"guarantor_occupation": string | null,"guarantor_phone": string | null,"guarantor_address": string | null,"highest_qualification": string | null,"institution": string | null,"cv_path": string | null,"qualification_year": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "date_of_birth"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"employee_id": string,"gender"?: string | null,"kyc_note"?: string | null,"kyc_photo_path"?: string | null,"kyc_reviewed_at"?: string | null,"kyc_reviewed_by"?: string | null,"kyc_status"?: Database["public"]['Enums']["kyc_status"],"kyc_submitted_at"?: string | null,"residential_address"?: string | null,"state_of_origin"?: string | null,"updated_at"?: string
+                    "date_of_birth"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"employee_id": string,"gender"?: string | null,"kyc_note"?: string | null,"kyc_photo_path"?: string | null,"kyc_reviewed_at"?: string | null,"kyc_reviewed_by"?: string | null,"kyc_status"?: Database["public"]['Enums']["kyc_status"],"kyc_submitted_at"?: string | null,"residential_address"?: string | null,"state_of_origin"?: string | null,"updated_at"?: string,"nin"?: string | null,"marital_status"?: string | null,"lga"?: string | null,"id_document_type"?: string | null,"id_document_path"?: string | null,"next_of_kin_name"?: string | null,"next_of_kin_relationship"?: string | null,"next_of_kin_phone"?: string | null,"next_of_kin_address"?: string | null,"guarantor_name"?: string | null,"guarantor_occupation"?: string | null,"guarantor_phone"?: string | null,"guarantor_address"?: string | null,"highest_qualification"?: string | null,"institution"?: string | null,"cv_path"?: string | null,"qualification_year"?: number | null
                   }
                   Update: {
-                    "date_of_birth"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"employee_id"?: string,"gender"?: string | null,"kyc_note"?: string | null,"kyc_photo_path"?: string | null,"kyc_reviewed_at"?: string | null,"kyc_reviewed_by"?: string | null,"kyc_status"?: Database["public"]['Enums']["kyc_status"],"kyc_submitted_at"?: string | null,"residential_address"?: string | null,"state_of_origin"?: string | null,"updated_at"?: string
+                    "date_of_birth"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"employee_id"?: string,"gender"?: string | null,"kyc_note"?: string | null,"kyc_photo_path"?: string | null,"kyc_reviewed_at"?: string | null,"kyc_reviewed_by"?: string | null,"kyc_status"?: Database["public"]['Enums']["kyc_status"],"kyc_submitted_at"?: string | null,"residential_address"?: string | null,"state_of_origin"?: string | null,"updated_at"?: string,"nin"?: string | null,"marital_status"?: string | null,"lga"?: string | null,"id_document_type"?: string | null,"id_document_path"?: string | null,"next_of_kin_name"?: string | null,"next_of_kin_relationship"?: string | null,"next_of_kin_phone"?: string | null,"next_of_kin_address"?: string | null,"guarantor_name"?: string | null,"guarantor_occupation"?: string | null,"guarantor_phone"?: string | null,"guarantor_address"?: string | null,"highest_qualification"?: string | null,"institution"?: string | null,"cv_path"?: string | null,"qualification_year"?: number | null
                   }
                   Relationships: [
                     {
@@ -2443,6 +2443,12 @@ isOneToOne: false
 "review_task":
 { Args: { "p_approve": boolean,"p_note"?: string,"p_task": string }; Returns: undefined
                            },
+"missing_staff_details":
+{ Args: { "p_employee": string }; Returns: string[]
+                           },
+"conversation_people":
+{ Args: { "p_conv": string }; Returns: { "id": string,"first_name": string,"last_name": string,"job_title": string | null,"avatar_url": string | null }[]
+                           },
 "company_overview":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -2484,7 +2490,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "approval_status": "pending"|"approved"|"rejected","billing_model": "per_scope"|"retainer","conversation_kind": "direct"|"group"|"department"|"project","employment_status": "active"|"probation"|"on_leave"|"suspended"|"exited","employment_type": "full_time"|"part_time"|"contract"|"intern","engagement_origin": "pitched"|"inbound"|"internal","engagement_type": "venture"|"partnership"|"client_delivery"|"internal","fund_entry_kind": "deposit"|"drawdown"|"refund"|"reversal","id_card_status": "active"|"replaced"|"revoked","invitation_status": "pending"|"accepted"|"revoked","invoice_status": "draft"|"sent"|"partially_paid"|"paid"|"overdue"|"void","kyc_status": "missing"|"submitted"|"approved"|"rejected","lead_stage": "new"|"contacted"|"discovery"|"proposal"|"negotiation"|"won"|"lost","leave_status": "pending"|"approved"|"rejected"|"cancelled","leave_type": "annual"|"sick"|"compassionate"|"unpaid","milestone_status": "pending"|"in_progress"|"completed","payroll_status": "draft"|"submitted"|"approved"|"paid"|"cancelled","priority_level": "low"|"medium"|"high"|"critical","project_status": "planning"|"active"|"on_hold"|"completed"|"cancelled","task_status": "todo"|"in_progress"|"review"|"blocked"|"done","txn_type": "income"|"expense","venture_report_status": "submitted"|"reviewed"|"queried"
+            "approval_status": "pending"|"approved"|"rejected","billing_model": "per_scope"|"retainer","conversation_kind": "direct"|"group"|"department"|"project"|"company","employment_status": "active"|"probation"|"on_leave"|"suspended"|"exited","employment_type": "full_time"|"part_time"|"contract"|"intern","engagement_origin": "pitched"|"inbound"|"internal","engagement_type": "venture"|"partnership"|"client_delivery"|"internal","fund_entry_kind": "deposit"|"drawdown"|"refund"|"reversal","id_card_status": "active"|"replaced"|"revoked","invitation_status": "pending"|"accepted"|"revoked","invoice_status": "draft"|"sent"|"partially_paid"|"paid"|"overdue"|"void","kyc_status": "missing"|"submitted"|"approved"|"rejected","lead_stage": "new"|"contacted"|"discovery"|"proposal"|"negotiation"|"won"|"lost","leave_status": "pending"|"approved"|"rejected"|"cancelled","leave_type": "annual"|"sick"|"compassionate"|"unpaid","milestone_status": "pending"|"in_progress"|"completed","payroll_status": "draft"|"submitted"|"approved"|"paid"|"cancelled","priority_level": "low"|"medium"|"high"|"critical","project_status": "planning"|"active"|"on_hold"|"completed"|"cancelled","task_status": "todo"|"in_progress"|"review"|"blocked"|"done","txn_type": "income"|"expense","venture_report_status": "submitted"|"reviewed"|"queried"
           }
           CompositeTypes: {
             [_ in never]: never

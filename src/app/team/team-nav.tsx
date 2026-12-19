@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/team", label: "Home" },
+  { href: "/team/chat", label: "Group chat" },
+  { href: "/team/details", label: "My details" },
   { href: "/team/id-card", label: "My ID card" },
   { href: "/team/work-tool", label: "Work Tool" },
   { href: "/team/downloads", label: "Brand & downloads" },

@@ -12,6 +12,7 @@ import { LoginAccessForm, CompensationForm } from "@/components/employees/access
 import { MyKycForm } from "@/components/employees/my-kyc";
 import { KycDecision } from "@/components/employees/kyc-review";
 import { date, fullName, label, money } from "@/lib/format";
+import { MARITAL_STATUSES, ID_DOCUMENT_TYPES, QUALIFICATIONS, optionLabel } from "@/lib/staff-details";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
@@ -30,13 +31,14 @@ export default async function EmployeeProfile({ params, searchParams }: { params
     .eq("id", id).maybeSingle();
   if (!e) notFound();
 
-  const [{ data: reports }, { data: memberships }, { data: comp }, { data: tasks }, { data: heads }, { data: personal }] = await Promise.all([
+  const [{ data: reports }, { data: memberships }, { data: comp }, { data: tasks }, { data: heads }, { data: personal }, { data: missingRaw }] = await Promise.all([
     supabase.from("employees").select("id,first_name,last_name,job_title").eq("manager_id", id).neq("employment_status", "exited"),
     supabase.from("project_members").select("project_role, project:projects(id,name,code,status)").eq("employee_id", id),
     supabase.from("employee_compensation").select("*").eq("employee_id", id).maybeSingle(),
     supabase.from("tasks").select("id,status").eq("assignee_id", id),
     supabase.from("departments").select("id,name").eq("head_id", id),
     supabase.from("employee_personal").select("*").eq("employee_id", id).maybeSingle(),
+    supabase.rpc("missing_staff_details", { p_employee: id }),
   ]);
   const isSelf = id === s.employee.id;
   const kycStatus = (personal?.kyc_status ?? "missing") as "missing" | "submitted" | "approved" | "rejected";
@@ -149,21 +151,41 @@ export default async function EmployeeProfile({ params, searchParams }: { params
               </CardBody>
             </Card>
           )}
-          {personal && (
-            <Card>
-              <CardHeader title={<span className="flex items-center gap-1.5"><Lock className="size-3.5 text-brand-orange" /> Personal details</span>} description="Private: visible only to this person and HR" />
-              <CardBody>
-                <dl className="grid gap-3 text-[13px]">
-                  {[["Date of birth", personal.date_of_birth ? date(personal.date_of_birth) : "—"], ["Gender", personal.gender ? label(personal.gender) : "—"],
-                    ["State of origin", personal.state_of_origin ?? "—"], ["Address", personal.residential_address ?? "—"],
-                    ["Emergency contact", personal.emergency_contact_name ? `${personal.emergency_contact_name} (${personal.emergency_contact_relationship})` : "—"],
-                    ["Emergency phone", personal.emergency_contact_phone ?? "—"]].map(([k, v]) => (
-                    <div key={k}><dt className="text-[11.5px] text-muted">{k}</dt><dd className="font-medium">{v}</dd></div>
-                  ))}
-                </dl>
-              </CardBody>
-            </Card>
-          )}
+          {(isSelf || can(s, "employees.manage")) && (() => {
+            const p = personal;
+            const missing = (missingRaw as string[] | null) ?? [];
+            const rows: [string, React.ReactNode][] = [
+              ["Date of birth", p?.date_of_birth ? date(p.date_of_birth) : "—"], ["Gender", p?.gender ? label(p.gender) : "—"],
+              ["Marital status", optionLabel(MARITAL_STATUSES, p?.marital_status)],
+              ["State of origin / LGA", [p?.state_of_origin, p?.lga].filter(Boolean).join(" · ") || "—"], ["Address", p?.residential_address ?? "—"],
+              ["NIN", p?.nin ?? "—"],
+              ["ID document", p?.id_document_path ? <a href={`/staff-doc/${id}/id`} target="_blank" rel="noopener" className="text-navy-700 hover:underline">{optionLabel(ID_DOCUMENT_TYPES, p.id_document_type)} (open)</a> : "—"],
+              ["Emergency contact", p?.emergency_contact_name ? `${p.emergency_contact_name} (${p.emergency_contact_relationship}) · ${p.emergency_contact_phone ?? ""}` : "—"],
+              ["Next of kin", p?.next_of_kin_name ? `${p.next_of_kin_name} (${p.next_of_kin_relationship}) · ${p.next_of_kin_phone}` : "—"],
+              ["Next of kin address", p?.next_of_kin_address ?? "—"],
+              ["Guarantor", p?.guarantor_name ? `${p.guarantor_name}, ${p.guarantor_occupation} · ${p.guarantor_phone}` : "—"],
+              ["Guarantor address", p?.guarantor_address ?? "—"],
+              ["Education", p?.highest_qualification ? `${optionLabel(QUALIFICATIONS, p.highest_qualification)}, ${p.institution ?? ""} (${p.qualification_year ?? "—"})` : "—"],
+              ["CV", p?.cv_path ? <a href={`/staff-doc/${id}/cv`} target="_blank" rel="noopener" className="text-navy-700 hover:underline">Open CV</a> : "—"],
+            ];
+            return (
+              <Card>
+                <CardHeader title={<span className="flex items-center gap-1.5"><Lock className="size-3.5 text-brand-orange" /> Staff record</span>} description="Private: visible only to this person and HR"
+                  action={isSelf ? <Link href="/my-details" className="text-[12px] font-medium text-navy-700">Update</Link> : undefined} />
+                {missing.length > 0 && (
+                  <div className="border-b border-line bg-brand-orange/5 px-4 py-2.5 text-[12.5px] text-ink-2">
+                    <b className="text-ink">Missing:</b> {missing.join(", ")}.{" "}
+                    {isSelf ? <Link href="/my-details" className="font-medium text-navy-700 hover:underline">Complete now</Link> : "They are prompted to complete it when they sign in."}
+                  </div>
+                )}
+                <CardBody>
+                  <dl className="grid gap-3 text-[13px]">
+                    {rows.map(([k, v]) => <div key={k}><dt className="text-[11.5px] text-muted">{k}</dt><dd className="break-words font-medium">{v}</dd></div>)}
+                  </dl>
+                </CardBody>
+              </Card>
+            );
+          })()}
           {(reports ?? []).length > 0 && (
             <Card>
               <CardHeader title="Direct reports" description={`${reports!.length}`} />

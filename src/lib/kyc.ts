@@ -30,3 +30,12 @@ export async function storeKycPhoto(employeeId: string, file: File) {
   return null;
 }
 
+
+/** Stores a staff document (ID or CV) under staff-docs/<employee id>/ and returns its path. Uses the service role. */
+export async function storeStaffDoc(employeeId: string, kind: "id" | "cv", file: File): Promise<{ path: string } | { error: string }> {
+  const admin = createAdminClient();
+  const ext = (file.name.match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? (file.type === "application/pdf" ? "pdf" : "jpg")).toLowerCase();
+  const path = `${employeeId}/${kind}-${Date.now()}.${ext}`;
+  const { error } = await admin.storage.from("staff-docs").upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
+  return error ? { error: error.message } : { path };
+}

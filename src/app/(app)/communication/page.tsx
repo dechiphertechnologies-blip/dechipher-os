@@ -18,11 +18,15 @@ export default async function Communication({ searchParams }: { searchParams: Pr
 
   let messages: ChatMessage[] = [];
   let members: string[] = [];
+  let names: Person[] = [];
   if (active) {
-    const [{ data: msgs }, { data: mem }] = await Promise.all([
+    const [{ data: msgs }, { data: mem }, { data: posters }] = await Promise.all([
       supabase.from("messages").select("id,conversation_id,sender_id,body,created_at,edited_at,deleted_at").eq("conversation_id", active.id).order("created_at", { ascending: false }).limit(80),
       supabase.from("conversation_members").select("employee_id").eq("conversation_id", active.id),
+      // a venture's company group has posters from outside Dechipher's directory
+      active.kind === "company" ? supabase.rpc("conversation_people", { p_conv: active.id }) : Promise.resolve({ data: [] as { id: string; first_name: string; last_name: string; job_title: string | null; avatar_url: string | null }[] }),
     ]);
+    names = ((posters ?? []) as { id: string; first_name: string; last_name: string; job_title: string | null; avatar_url: string | null }[]).map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name}`, first_name: p.first_name, job_title: p.job_title, avatar_url: p.avatar_url, department: null }));
     messages = ((msgs ?? []) as ChatMessage[]).reverse();
     members = (mem ?? []).map((m) => m.employee_id);
     await supabase.rpc("mark_conversation_read", { p_conv: active.id });
@@ -32,5 +36,5 @@ export default async function Communication({ searchParams }: { searchParams: Pr
     department: (p.department as unknown as { name: string } | null)?.name ?? null,
   }));
 
-  return <ChatApp me={s.employee.id} conversations={list} active={active} initialMessages={messages} members={members} people={directory} />;
+  return <ChatApp me={s.employee.id} conversations={list} active={active} initialMessages={messages} members={members} people={directory} names={names} />;
 }

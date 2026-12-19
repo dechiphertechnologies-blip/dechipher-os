@@ -36,7 +36,7 @@ export default async function Overview() {
   const weekAhead = format(addDays(now, 7), "yyyy-MM-dd");
   const threeDaysAgo = addDays(new Date(), -3).toISOString();
 
-  const [myTasksQ, toApproveQ, givenQ, returnedQ, meetingsQ, notesQ, unreadQ, annQ, projectsQ, leaveQ, claimsQ, companyQ] = await Promise.all([
+  const [myTasksQ, toApproveQ, givenQ, returnedQ, meetingsQ, notesQ, unreadQ, annQ, projectsQ, leaveQ, claimsQ, companyQ, missingQ] = await Promise.all([
     supabase.from("tasks").select("id,title,status,priority,due_date,project_id,created_at,project:projects(name)")
       .eq("assignee_id", me.id).neq("status", "done").order("due_date", { nullsFirst: false }).limit(200),
     supabase.from("tasks").select("id,title,status,priority,due_date,project_id,created_at,project:projects(name)")
@@ -54,6 +54,7 @@ export default async function Overview() {
     supabase.from("leave_requests").select("id", { count: "exact", head: true }).eq("employee_id", me.id).eq("status", "pending"),
     supabase.from("expense_claims").select("id", { count: "exact", head: true }).eq("employee_id", me.id).in("status", ["submitted", "approved"]),
     supabase.rpc("company_overview"),
+    supabase.rpc("missing_staff_details", { p_employee: me.id }),
   ]);
 
   const open = (myTasksQ.data ?? []) as unknown as TaskRow[];
@@ -74,6 +75,7 @@ export default async function Overview() {
   const company = (companyQ.data ?? null) as CompanyOverview | null;
   const portfolio = (company?.projects ?? []).filter((p) => p.status !== "completed").slice(0, 8);
   const unread = unreadQ.count ?? 0;
+  const missingDetails = (missingQ.data as string[] | null) ?? [];
 
   // The list that matters most today: overdue first, then due this week, then new
   const focus = [...overdue, ...dueSoon.filter((t) => !overdue.includes(t)), ...fresh.filter((t) => !overdue.includes(t) && !dueSoon.includes(t))].slice(0, 8);
@@ -123,6 +125,14 @@ export default async function Overview() {
           <GlanceTile label="To approve" value={toApprove.length} href="/tasks?scope=given&filter=review" tone={toApprove.length ? "warn" : undefined} />
         </div>
       </section>
+
+      {missingDetails.length > 0 && (
+        <Link href="/my-details" className="dos-rise mb-5 flex items-center gap-3 rounded-lg border border-brand-orange/50 bg-brand-orange/5 px-4 py-3 hover:bg-brand-orange/10">
+          <AlertTriangle className="size-5 shrink-0 text-brand-orange" />
+          <span className="min-w-0 flex-1 text-[13px] text-ink-2"><b className="text-ink">Complete your staff record.</b> HR still needs: {missingDetails.slice(0, 5).join(", ")}{missingDetails.length > 5 ? ` and ${missingDetails.length - 5} more` : ""}.</span>
+          <span className="shrink-0 text-[12.5px] font-medium text-navy-700">Complete now →</span>
+        </Link>
+      )}
 
       <InstallAppCard />
 

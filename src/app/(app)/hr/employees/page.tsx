@@ -11,6 +11,8 @@ import { Table, THead, TH, TR, TD } from "@/components/ui/table";
 import { StatusBadge, Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { date, fullName, label } from "@/lib/format";
+import { missingFromRecord, RECORD_COLUMNS } from "@/lib/staff-details";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Employee directory" };
 
@@ -31,12 +33,24 @@ export default async function Directory({ searchParams }: { searchParams: Promis
   if (sp.department) q = q.eq("department_id", sp.department);
   if (sp.role) q = q.eq("role_id", sp.role);
   q = sp.status === "all" ? q : sp.status ? q.eq("employment_status", sp.status) : q.neq("employment_status", "exited");
-  const [{ data: rows }, { data: depts }, { data: roles }] = await Promise.all([
+  const manage = can(s, "employees.manage");
+  const [{ data: rows }, { data: depts }, { data: roles }, { data: headcount }] = await Promise.all([
     q,
     company ? supabase.from("departments").select("id,name").eq("company_id", company.id).order("name") : supabase.from("departments").select("id,name").order("name"),
     supabase.from("roles").select("id,name").order("rank", { ascending: false }),
+    showCompany ? supabase.from("employees").select("company_id").neq("employment_status", "exited") : Promise.resolve({ data: [] as { company_id: string }[] }),
   ]);
-  const manage = can(s, "employees.manage");
+  const countFor = (id: string) => (headcount ?? []).filter((h) => h.company_id === id).length;
+  // HR sees how complete each person's staff record is
+  const { data: records } = manage && rows?.length
+    ? await supabase.from("employee_personal").select(RECORD_COLUMNS).in("employee_id", rows.map((r) => r.id))
+    : { data: [] as Record<string, unknown>[] };
+  const missingFor = new Map(rows?.map((r) => [r.id, missingFromRecord((records ?? []).find((x) => (x as { employee_id: string }).employee_id === r.id) as Record<string, unknown> | undefined)]) ?? []);
+  // In "All companies", list each company's staff together
+  const grouped = !company && showCompany
+    ? (companies ?? []).map((c) => ({ c, people: (rows ?? []).filter((r) => (r.company as unknown as { short_code: string } | null)?.short_code === c.short_code) })).filter((g) => g.people.length)
+    : [{ c: null, people: rows ?? [] }];
+  const qs = (code: string) => { const p = new URLSearchParams(); if (sp.q) p.set("q", sp.q); if (sp.status) p.set("status", sp.status); p.set("company", code); return `/hr/employees?${p}`; };
   const deptName = sp.department ? depts?.find((d) => d.id === sp.department)?.name : null;
 
   return (
@@ -46,14 +60,23 @@ export default async function Directory({ searchParams }: { searchParams: Promis
         actions={manage && <><Button asChild variant="outline"><Link href="/hr/employees/new"><UserPlus /> Add directly</Link></Button><Button asChild><Link href="/hr/invitations/new"><MailPlus /> Invite staff</Link></Button></>} />
       <HrNav active="directory" canManage={manage} />
 
+      {showCompany && (
+        <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Company">
+          {(companies ?? []).map((c) => (
+            <Link key={c.id} href={qs(c.short_code)} role="tab" aria-selected={company?.id === c.id}
+              className={cn("rounded-full border px-3 py-1 text-[12.5px] font-medium", company?.id === c.id ? "border-navy-800 bg-navy-800 text-white" : "border-line bg-white text-ink-2 hover:bg-surface")}>
+              {c.name} <span className={company?.id === c.id ? "text-navy-200" : "text-muted"}>{countFor(c.id)}</span>
+            </Link>
+          ))}
+          <Link href={qs("all")} role="tab" aria-selected={!company}
+            className={cn("rounded-full border px-3 py-1 text-[12.5px] font-medium", !company ? "border-navy-800 bg-navy-800 text-white" : "border-line bg-white text-ink-2 hover:bg-surface")}>
+            All companies <span className={!company ? "text-navy-200" : "text-muted"}>{(headcount ?? []).length}</span>
+          </Link>
+        </div>
+      )}
       <form className="mb-4 flex flex-wrap items-center gap-2">
         <Input name="q" defaultValue={sp.q} placeholder="Search name, email, title, ID…" className="w-64" />
-        {showCompany && (
-          <Select name="company" defaultValue={sp.company === "all" ? "all" : company?.short_code ?? ""} className="w-44" aria-label="Company">
-            {(companies ?? []).map((c) => <option key={c.id} value={c.short_code}>{c.name}</option>)}
-            <option value="all">All companies</option>
-          </Select>
-        )}
+        {showCompany && <input type="hidden" name="company" value={sp.company === "all" ? "all" : company?.short_code ?? ""} />}
         <Select name="department" defaultValue={sp.department ?? ""} className="w-52">
           <option value="">{company && !company.is_home ? "All units" : "All departments"}</option>
           {(depts ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -74,9 +97,15 @@ export default async function Directory({ searchParams }: { searchParams: Promis
       <Card>
         {!rows?.length ? <EmptyState icon={<Users />} title="No employees match" /> : (
           <Table>
-            <THead><tr><TH>Employee</TH>{!company && <TH>Company</TH>}<TH>Department</TH><TH>Role</TH><TH>Reports to</TH><TH>Type</TH><TH>Status</TH><TH>Joined</TH>{manage && <TH>Login</TH>}</tr></THead>
+            <THead><tr><TH>Employee</TH>{!company && <TH>Company</TH>}<TH>Department</TH><TH>Role</TH><TH>Reports to</TH><TH>Type</TH><TH>Status</TH><TH>Joined</TH>{manage && <TH>Login</TH>}{manage && <TH>Staff record</TH>}</tr></THead>
             <tbody>
-              {rows.map((e) => {
+              {grouped.map(({ c, people }) => [
+                c && (
+                  <tr key={`h-${c.short_code}`} className="bg-surface">
+                    <td colSpan={20} className="px-4 py-2 text-[12px] font-semibold uppercase tracking-wide text-navy-800">{c.name} · {people.length}</td>
+                  </tr>
+                ),
+                ...people.map((e) => {
                 const d = e.department as unknown as { id: string; name: string } | null;
                 const r = e.role as unknown as { name: string; key: string } | null;
                 const m = e.manager as unknown as { id: string; first_name: string; last_name: string } | null;
@@ -99,9 +128,12 @@ export default async function Directory({ searchParams }: { searchParams: Promis
                     <TD><StatusBadge status={e.employment_status} /></TD>
                     <TD className="whitespace-nowrap text-ink-2">{date(e.hire_date, "MMM yyyy")}</TD>
                     {manage && <TD>{e.user_id ? <Badge tone="green">Active</Badge> : <Badge tone="neutral">None</Badge>}</TD>}
+                    {manage && <TD>{(() => { const miss = missingFor.get(e.id) ?? []; return miss.length === 0 ? <Badge tone="green">Complete</Badge>
+                      : <span title={`Missing: ${miss.join(", ")}`}><Badge tone="orange">{miss.length} missing</Badge></span>; })()}</TD>}
                   </TR>
                 );
-              })}
+              }),
+              ])}
             </tbody>
           </Table>
         )}

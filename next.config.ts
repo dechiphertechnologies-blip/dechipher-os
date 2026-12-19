@@ -2,8 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // KYC photos are compressed on-device (~200 KB), but allow headroom for originals
-  experimental: { serverActions: { bodySizeLimit: "6mb" } },
+  // Onboarding sends a photo plus an ID and a CV (5 MB each at most)
+  experimental: { serverActions: { bodySizeLimit: "16mb" } },
   // Compression is left to the hosting edge / reverse proxy (Vercel, nginx, Cloudflare).
   compress: false,
   async headers() {
