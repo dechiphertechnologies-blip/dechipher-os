@@ -37,7 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     id: s.employee.id,
     first_name: s.employee.first_name,
     last_name: s.employee.last_name,
-    email: s.employee.email,
+    email: s.employee.email ?? "",
     job_title: s.employee.job_title,
     avatar_url: s.employee.avatar_url,
     role: s.employee.role?.name ?? "",

@@ -14,7 +14,8 @@ const dateOrNull = z.preprocess(emptyToNull, z.string().regex(/^\d{4}-\d{2}-\d{2
 const EmployeeSchema = z.object({
   first_name: z.string().trim().min(1, "First name is required").max(80),
   last_name: z.string().trim().min(1, "Last name is required").max(80),
-  email: z.string().trim().toLowerCase().email("Enter a valid email"),
+  // Optional: contract staff such as drivers may have none (a login needs one)
+  email: z.preprocess(emptyToNull, z.string().trim().toLowerCase().email("Enter a valid email").nullable()),
   phone: z.preprocess(emptyToNull, z.string().trim().max(40).nullable()),
   job_title: z.string().trim().min(2, "Job title is required").max(120),
   department_id: uuidOrNull,
@@ -46,6 +47,7 @@ export async function createEmployee(_: ActionState, fd: FormData): Promise<Acti
   const parsed = EmployeeSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return zodToState(parsed.error);
   const wantsLogin = fd.get("create_login") === "on";
+  if (wantsLogin && !parsed.data.email) return { ok: false, error: "Add an email to create a login", fieldErrors: { email: "A login needs an email" } };
   let password = "";
   if (wantsLogin) {
     const lp = LoginSchema.safeParse({ password: fd.get("password") });
@@ -56,7 +58,7 @@ export async function createEmployee(_: ActionState, fd: FormData): Promise<Acti
   const { data, error } = await supabase.from("employees").insert(parsed.data).select("id").single();
   if (error) return { ok: false, error: dbError(error) };
   if (wantsLogin) {
-    const err = await provisionLogin(data.id, parsed.data.email, password);
+    const err = await provisionLogin(data.id, parsed.data.email!, password);
     if (err) {
       revalidatePath("/hr/employees");
       return { ok: false, error: `Employee saved, but the login could not be created: ${err}` };
@@ -78,6 +80,7 @@ export async function updateEmployee(_: ActionState, fd: FormData): Promise<Acti
   const patch: Record<string, unknown> = { ...parsed.data };
   // Role changes need roles.assign; leave role untouched otherwise to avoid a spurious guard failure
   if (before && before.role_id === parsed.data.role_id) delete patch.role_id;
+  if (before?.user_id && !parsed.data.email) return { ok: false, error: "This person signs in, so they need an email", fieldErrors: { email: "Required while they have a login" } };
   const { data, error } = await supabase.from("employees").update(patch).eq("id", id.data).select("id");
   if (error) return { ok: false, error: dbError(error) };
   if (!data?.length) return { ok: false, error: "You do not have permission to edit this employee." };
@@ -85,7 +88,7 @@ export async function updateEmployee(_: ActionState, fd: FormData): Promise<Acti
   // Keep the Auth login in step with the record
   if (before?.user_id) {
     const admin = createAdminClient();
-    if (before.email !== parsed.data.email) await admin.auth.admin.updateUserById(before.user_id, { email: parsed.data.email, email_confirm: true });
+    if (parsed.data.email && before.email !== parsed.data.email) await admin.auth.admin.updateUserById(before.user_id, { email: parsed.data.email, email_confirm: true });
     if (parsed.data.employment_status === "exited" && before.employment_status !== "exited")
       await admin.auth.admin.updateUserById(before.user_id, { ban_duration: "876000h" });
     if (parsed.data.employment_status !== "exited" && before.employment_status === "exited")
@@ -106,6 +109,7 @@ export async function createLoginForEmployee(_: ActionState, fd: FormData): Prom
   const { data: emp } = await supabase.from("employees").select("email,user_id").eq("id", id.data).single();
   if (!emp) return { ok: false, error: "Employee not found" };
   if (emp.user_id) return { ok: false, error: "This employee already has a login." };
+  if (!emp.email) return { ok: false, error: "Add an email to their record first: the login uses it as the username." };
   const err = await provisionLogin(id.data, emp.email, lp.data.password);
   if (err) return { ok: false, error: err };
   revalidatePath(`/hr/employees/${id.data}`);

@@ -34,7 +34,7 @@ export default async function CompanySettings() {
               <li>Come back here and send a test email.</li>
             </ol>
           )}
-          {can(s, "admin.access") && <TestEmailButton to={s.employee.email} />}
+          {can(s, "admin.access") && <TestEmailButton to={s.employee.email ?? "your address"} />}
         </CardBody>
       </Card>
     </div>

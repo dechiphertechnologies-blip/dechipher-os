@@ -31,21 +31,28 @@ export async function issueIdCard(employeeId: string) {
   if (!s.permissions.has("employees.manage")) return { ok: false, error: "Only HR can issue ID cards." };
   if (!z.string().uuid().safeParse(employeeId).success) return { ok: false, error: "Invalid employee" };
   const supabase = await createClient();
-  const [{ data: emp }, { data: personal }, { data: sig }] = await Promise.all([
+  const [{ data: emp }, { data: personal }, { data: sig }, { data: contract }] = await Promise.all([
     supabase.from("employees").select("id,avatar_url,employment_status").eq("id", employeeId).single(),
     supabase.from("employee_personal").select("kyc_status").eq("employee_id", employeeId).maybeSingle(),
     supabase.from("staff_signatures").select("path").eq("employee_id", s.employee.id).maybeSingle(),
+    // Contract staff cards carry the two signatures on their contract instead of HR's
+    supabase.from("contract_engagements").select("ceo_id,ceo_name,ceo_title,ceo_signature_path,partner_name,partner_title,partner_signature_path")
+      .eq("employee_id", employeeId).eq("status", "active").maybeSingle(),
   ]);
   if (!emp || emp.employment_status === "exited") return { ok: false, error: "This person is not an active employee." };
   if (personal?.kyc_status !== "approved" || !emp.avatar_url) return { ok: false, error: "Approve their KYC photo before issuing a card." };
-  if (!sig) return { ok: false, error: "Add your signature first (top of the ID cards page)." };
+  if (!sig && !contract) return { ok: false, error: "Add your signature first (top of the ID cards page)." };
   await supabase.from("staff_id_cards").update({ status: "replaced" }).eq("employee_id", employeeId).eq("status", "active");
-  const { data: card, error } = await supabase.from("staff_id_cards").insert({
-    employee_id: employeeId, photo_url: emp.avatar_url, signature_path: sig.path, signed_by: s.employee.id,
+  const { data: card, error } = await supabase.from("staff_id_cards").insert(contract ? {
+    employee_id: employeeId, photo_url: emp.avatar_url, signature_path: contract.ceo_signature_path, signed_by: contract.ceo_id,
+    signer_name: contract.ceo_name, signer_title: contract.ceo_title,
+    second_signature_path: contract.partner_signature_path, second_signer_name: contract.partner_name, second_signer_title: contract.partner_title,
+  } : {
+    employee_id: employeeId, photo_url: emp.avatar_url, signature_path: sig!.path, signed_by: s.employee.id,
   }).select("card_no").single();
   if (error) return { ok: false, error: dbError(error) };
   if (employeeId !== s.employee.id) await createAdminClient().from("notifications").insert({
-    recipient_id: employeeId, type: "id_card_issued", title: "Your staff ID card is ready", body: `Card ${card.card_no}, signed by HR.`, link: (await staffHomeLinks(employeeId)).idCard,
+    recipient_id: employeeId, type: "id_card_issued", title: "Your staff ID card is ready", body: `Card ${card.card_no}, signed by ${contract ? `${contract.ceo_name} and ${contract.partner_name}` : "HR"}.`, link: (await staffHomeLinks(employeeId)).idCard,
   });
   revalidatePath("/hr/id-cards", "layout");
   return { ok: true, card_no: card.card_no };

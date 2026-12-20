@@ -255,6 +255,58 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"company_signatories": {
+                  Row: {
+                    "company_id": string,"slot": string,"employee_id": string,"title": string,"signature_path": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"slot": string,"employee_id": string,"title": string,"signature_path"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "company_id"?: string,"slot"?: string,"employee_id"?: string,"title"?: string,"signature_path"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "company_signatories_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "company_signatories_employee_id_fkey"
+      columns: ["employee_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"contract_engagements": {
+                  Row: {
+                    "id": string,"code": string,"employee_id": string,"company_id": string,"kind": string,"starts_on": string,"ends_on": string | null,"pay_basis": string,"pay_amount": number | null,"duties": string | null,"letter": string,"licence_no": string | null,"licence_expiry": string | null,"vehicle_type": string | null,"vehicle_plate": string | null,"institution": string | null,"faculty": string | null,"level": string | null,"matric_no": string | null,"ceo_id": string | null,"ceo_name": string,"ceo_title": string,"ceo_signature_path": string,"partner_id": string | null,"partner_name": string,"partner_title": string,"partner_signature_path": string,"status": string,"ended_at": string | null,"end_note": string | null,"created_by": string | null,"created_at": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"code"?: string,"employee_id": string,"company_id": string,"kind": string,"starts_on": string,"ends_on"?: string | null,"pay_basis": string,"pay_amount"?: number | null,"duties"?: string | null,"letter": string,"licence_no"?: string | null,"licence_expiry"?: string | null,"vehicle_type"?: string | null,"vehicle_plate"?: string | null,"institution"?: string | null,"faculty"?: string | null,"level"?: string | null,"matric_no"?: string | null,"ceo_id"?: string | null,"ceo_name": string,"ceo_title": string,"ceo_signature_path": string,"partner_id"?: string | null,"partner_name": string,"partner_title": string,"partner_signature_path": string,"status"?: string,"ended_at"?: string | null,"end_note"?: string | null,"created_by"?: string | null,"created_at"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "id"?: string,"code"?: string,"employee_id"?: string,"company_id"?: string,"kind"?: string,"starts_on"?: string,"ends_on"?: string | null,"pay_basis"?: string,"pay_amount"?: number | null,"duties"?: string | null,"letter"?: string,"licence_no"?: string | null,"licence_expiry"?: string | null,"vehicle_type"?: string | null,"vehicle_plate"?: string | null,"institution"?: string | null,"faculty"?: string | null,"level"?: string | null,"matric_no"?: string | null,"ceo_id"?: string | null,"ceo_name"?: string,"ceo_title"?: string,"ceo_signature_path"?: string,"partner_id"?: string | null,"partner_name"?: string,"partner_title"?: string,"partner_signature_path"?: string,"status"?: string,"ended_at"?: string | null,"end_note"?: string | null,"created_by"?: string | null,"created_at"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "contract_engagements_employee_id_fkey"
+      columns: ["employee_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contract_engagements_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"companies": {
                   Row: {
                     "accent_color": string,"address": string | null,"annual_leave_days": number,"body_font": string | null,"brand_color": string,"created_at": string,"email": string | null,"heading_font": string | null,"id": string,"is_active": boolean,"is_home": boolean,"legal_name": string | null,"logo_dark_url": string | null,"logo_url": string | null,"logo_wide_url": string | null,"name": string,"phone": string | null,"short_code": string,"tagline": string | null,"updated_at": string
@@ -557,14 +609,14 @@ isOneToOne: false
                   ]
                 },"employees": {
                   Row: {
-                    "avatar_url": string | null,"bio": string | null,"company_id": string,"created_at": string,"department_id": string | null,"email": string,"employee_no": string,"employment_status": Database["public"]['Enums']["employment_status"],"employment_type": Database["public"]['Enums']["employment_type"],"exit_date": string | null,"first_name": string,"hire_date": string,"id": string,"is_demo": boolean,"job_title": string,"last_name": string,"manager_id": string | null,"phone": string | null,"role_id": string,"updated_at": string,"user_id": string | null
+                    "avatar_url": string | null,"bio": string | null,"company_id": string,"created_at": string,"department_id": string | null,"email": string | null,"employee_no": string,"employment_status": Database["public"]['Enums']["employment_status"],"employment_type": Database["public"]['Enums']["employment_type"],"exit_date": string | null,"first_name": string,"hire_date": string,"id": string,"is_demo": boolean,"job_title": string,"last_name": string,"manager_id": string | null,"phone": string | null,"role_id": string,"updated_at": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"bio"?: string | null,"company_id"?: string,"created_at"?: string,"department_id"?: string | null,"email": string,"employee_no"?: string,"employment_status"?: Database["public"]['Enums']["employment_status"],"employment_type"?: Database["public"]['Enums']["employment_type"],"exit_date"?: string | null,"first_name": string,"hire_date"?: string,"id"?: string,"is_demo"?: boolean,"job_title"?: string,"last_name": string,"manager_id"?: string | null,"phone"?: string | null,"role_id": string,"updated_at"?: string,"user_id"?: string | null
+                    "avatar_url"?: string | null,"bio"?: string | null,"company_id"?: string,"created_at"?: string,"department_id"?: string | null,"email"?: string | null,"employee_no"?: string,"employment_status"?: Database["public"]['Enums']["employment_status"],"employment_type"?: Database["public"]['Enums']["employment_type"],"exit_date"?: string | null,"first_name": string,"hire_date"?: string,"id"?: string,"is_demo"?: boolean,"job_title"?: string,"last_name": string,"manager_id"?: string | null,"phone"?: string | null,"role_id": string,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "avatar_url"?: string | null,"bio"?: string | null,"company_id"?: string,"created_at"?: string,"department_id"?: string | null,"email"?: string,"employee_no"?: string,"employment_status"?: Database["public"]['Enums']["employment_status"],"employment_type"?: Database["public"]['Enums']["employment_type"],"exit_date"?: string | null,"first_name"?: string,"hire_date"?: string,"id"?: string,"is_demo"?: boolean,"job_title"?: string,"last_name"?: string,"manager_id"?: string | null,"phone"?: string | null,"role_id"?: string,"updated_at"?: string,"user_id"?: string | null
+                    "avatar_url"?: string | null,"bio"?: string | null,"company_id"?: string,"created_at"?: string,"department_id"?: string | null,"email"?: string | null,"employee_no"?: string,"employment_status"?: Database["public"]['Enums']["employment_status"],"employment_type"?: Database["public"]['Enums']["employment_type"],"exit_date"?: string | null,"first_name"?: string,"hire_date"?: string,"id"?: string,"is_demo"?: boolean,"job_title"?: string,"last_name"?: string,"manager_id"?: string | null,"phone"?: string | null,"role_id"?: string,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1855,14 +1907,14 @@ isOneToOne: false
                   ]
                 },"staff_id_cards": {
                   Row: {
-                    "card_no": string,"created_at": string,"employee_id": string,"expires_at": string,"id": string,"issued_at": string,"photo_url": string,"revoked_reason": string | null,"signature_path": string,"signed_by": string | null,"status": Database["public"]['Enums']["id_card_status"],"verify_token": string
+                    "card_no": string,"created_at": string,"employee_id": string,"expires_at": string,"id": string,"issued_at": string,"photo_url": string,"revoked_reason": string | null,"signature_path": string,"signed_by": string | null,"status": Database["public"]['Enums']["id_card_status"],"verify_token": string,"signer_name": string | null,"signer_title": string | null,"second_signature_path": string | null,"second_signer_name": string | null,"second_signer_title": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "card_no"?: string,"created_at"?: string,"employee_id": string,"expires_at"?: string,"id"?: string,"issued_at"?: string,"photo_url": string,"revoked_reason"?: string | null,"signature_path": string,"signed_by"?: string | null,"status"?: Database["public"]['Enums']["id_card_status"],"verify_token"?: string
+                    "card_no"?: string,"created_at"?: string,"employee_id": string,"expires_at"?: string,"id"?: string,"issued_at"?: string,"photo_url": string,"revoked_reason"?: string | null,"signature_path": string,"signed_by"?: string | null,"status"?: Database["public"]['Enums']["id_card_status"],"verify_token"?: string,"signer_name"?: string | null,"signer_title"?: string | null,"second_signature_path"?: string | null,"second_signer_name"?: string | null,"second_signer_title"?: string | null
                   }
                   Update: {
-                    "card_no"?: string,"created_at"?: string,"employee_id"?: string,"expires_at"?: string,"id"?: string,"issued_at"?: string,"photo_url"?: string,"revoked_reason"?: string | null,"signature_path"?: string,"signed_by"?: string | null,"status"?: Database["public"]['Enums']["id_card_status"],"verify_token"?: string
+                    "card_no"?: string,"created_at"?: string,"employee_id"?: string,"expires_at"?: string,"id"?: string,"issued_at"?: string,"photo_url"?: string,"revoked_reason"?: string | null,"signature_path"?: string,"signed_by"?: string | null,"status"?: Database["public"]['Enums']["id_card_status"],"verify_token"?: string,"signer_name"?: string | null,"signer_title"?: string | null,"second_signature_path"?: string | null,"second_signer_name"?: string | null,"second_signer_title"?: string | null
                   }
                   Relationships: [
                     {
@@ -2463,6 +2515,12 @@ isOneToOne: false
                            },
 "can_run_staff_actions":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"issue_contract":
+{ Args: { "p_employee": string,"p_kind": string,"p_starts": string,"p_ends": string | null,"p_pay_basis": string,"p_pay_amount": number | null,"p_duties": string | null,"p_letter": string,"p_details"?: Json }; Returns: string
+                           },
+"end_contract":
+{ Args: { "p_contract": string,"p_note": string }; Returns: undefined
                            },
 "company_overview":
 { Args: Record<PropertyKey, never>; Returns: Json

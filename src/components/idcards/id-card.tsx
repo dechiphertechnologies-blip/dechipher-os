@@ -137,13 +137,26 @@ export function IdCardBack({ v }: { v: CardView }) {
             <div key={k}><div className="text-[3.6pt] font-semibold uppercase tracking-[0.16em] text-[#6b7489]">{k}</div><div className="font-mono font-bold text-[var(--p)]">{val}</div></div>
           ))}
         </div>
-        {/* HR signature */}
+        {/* Signatures: HR, or the two signatories on a contract staff card */}
+        {v.signers && v.signers.length > 1 ? (
+          <div className="mt-[2.2mm] grid grid-cols-2 gap-[2mm]">
+            {v.signers.map((g, i) => (
+              <div key={i}>
+                <div className="flex h-[7mm] items-end justify-center border-b border-[var(--p)]/60">
+                  {g.signature_url ? <img src={g.signature_url} alt={`${g.title} signature`} className="max-h-[7mm] max-w-[18mm] object-contain" /> : <span className="pb-[1mm] text-[4pt] italic text-[#94a3b8]">Signature</span>}
+                </div>
+                <div className="mt-[0.6mm] text-center text-[3.8pt] leading-tight"><span className="font-semibold text-[var(--p)]">{g.name}</span><br /><span className="text-[#6b7489]">{g.title}</span></div>
+              </div>
+            ))}
+          </div>
+        ) : (
         <div className="mt-[2.2mm]">
           <div className="flex h-[8mm] items-end justify-center border-b border-[var(--p)]/60">
             {v.signer?.signature_url ? <img src={v.signer.signature_url} alt="HR signature" className="max-h-[8mm] max-w-[34mm] object-contain" /> : <span className="pb-[1mm] text-[4.5pt] italic text-[#94a3b8]">HR signature</span>}
           </div>
           <div className="mt-[0.8mm] text-center text-[4.6pt] leading-tight"><span className="font-semibold text-[var(--p)]">{v.signer?.name ?? "Human Resources"}</span><br /><span className="text-[#6b7489]">{v.signer?.title ?? "HR Manager"} · Authorised signatory</span></div>
         </div>
+        )}
       </div>
       <div className="absolute inset-x-0 bottom-0 bg-[var(--p)] px-[3.5mm] py-[2mm] text-center text-[4.1pt] leading-[1.45] text-white/85">
         If found, please return to {legal}{contact && <><br />{contact}</>}{c.email && <><br />{c.email}</>}

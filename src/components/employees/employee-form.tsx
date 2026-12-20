@@ -28,7 +28,7 @@ export function EmployeeForm({ mode, values, departments, roles, managers, canAs
         <CardBody className="grid gap-4 md:grid-cols-2">
           <Field label="First name" required error={fe.first_name}><Input name="first_name" defaultValue={values?.first_name} required /></Field>
           <Field label="Last name" required error={fe.last_name}><Input name="last_name" defaultValue={values?.last_name} required /></Field>
-          <Field label="Work email" required error={fe.email} hint="Used as the login username"><Input name="email" type="email" defaultValue={values?.email} required /></Field>
+          <Field label="Work email" error={fe.email} hint="Used as the login username. Needed for anyone who signs in."><Input name="email" type="email" defaultValue={values?.email ?? undefined} /></Field>
           <Field label="Phone" error={fe.phone}><Input name="phone" defaultValue={values?.phone ?? ""} /></Field>
         </CardBody>
       </Card>
