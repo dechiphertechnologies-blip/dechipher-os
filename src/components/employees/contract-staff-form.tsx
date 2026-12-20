@@ -2,7 +2,7 @@
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createContractStaff } from "@/lib/actions/contracts";
-import { CONTRACT_KINDS, DEFAULT_DUTIES, PAY_BASIS, draftContractLetter, type ContractKind, type PayBasis } from "@/lib/contracts";
+import { CEO_ONLY, CONTRACT_KINDS, DEFAULT_DUTIES, PAY_BASIS, draftContractLetter, type ContractKind, type PayBasis } from "@/lib/contracts";
 import { Card, CardHeader, CardBody } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton, FormMessage } from "@/components/ui/form";
@@ -13,7 +13,7 @@ const PHONE_PATTERN = "(\\+?234|0)[789][01][0-9 \\-]{8,11}";
 /** HR adds a driver, student representative or student ambassador and issues their signed contract. */
 export function ContractStaffForm({ company, units, signatories, defaultKind }: {
   company: { id: string; name: string }; units: { id: string; name: string }[];
-  signatories: { ceo: string; partner: string } | null; defaultKind?: ContractKind;
+  signatories: { ceo: string | null; partner: string | null }; defaultKind?: ContractKind;
 }) {
   const router = useRouter();
   const [state, action] = useActionState(createContractStaff, null);
@@ -22,24 +22,25 @@ export function ContractStaffForm({ company, units, signatories, defaultKind }: 
   const [first, setFirst] = useState(""), [last, setLast] = useState("");
   const [unit, setUnit] = useState(""), [starts, setStarts] = useState(new Date().toISOString().slice(0, 10)), [ends, setEnds] = useState("");
   const [basis, setBasis] = useState<PayBasis>("per_trip"), [amount, setAmount] = useState("");
-  const [duties, setDuties] = useState(DEFAULT_DUTIES.driver), [institution, setInstitution] = useState(""), [plate, setPlate] = useState("");
+  const [duties, setDuties] = useState(DEFAULT_DUTIES[defaultKind ?? "driver"]), [institution, setInstitution] = useState(""), [plate, setPlate] = useState("");
+  const [position, setPosition] = useState("");
+  const ceoOnly = CEO_ONLY.includes(kind);
+  const missingSigner = !signatories.ceo ? "the CEO" : !ceoOnly && !signatories.partner ? "the Head of Student Relations & Partnership" : null;
   const [edited, setEdited] = useState<string | null>(null);
 
   useEffect(() => { if (state?.ok && state.id) router.push(`/hr/contract-staff/${state.id}?issued=1`); }, [state, router]);
   const pickKind = (k: ContractKind) => {
     setKind(k); setDuties(DEFAULT_DUTIES[k]); setEdited(null);
-    setBasis(k === "driver" ? "per_trip" : k === "student_representative" ? "stipend" : "commission");
+    setBasis(k === "driver" ? "per_trip" : k === "student_representative" ? "stipend" : k === "non_executive" ? "monthly" : "commission");
   };
   const auto = useMemo(() => draftContractLetter({
     company: company.name, name: `${first} ${last}`.trim() || "[name]", kind, startsOn: starts, endsOn: ends || null, payBasis: basis,
     payAmount: amount ? Number(amount.replace(/[,\s₦]/g, "")) || null : null, duties, unit: units.find((u) => u.id === unit)?.name ?? null,
-    institution: kind === "driver" ? null : institution || null, vehiclePlate: kind === "driver" ? plate.toUpperCase() || null : null,
-  }), [company.name, first, last, kind, starts, ends, basis, amount, duties, unit, units, institution, plate]);
+    institution: kind.startsWith("student_") ? institution || null : null, vehiclePlate: kind === "driver" ? plate.toUpperCase() || null : null,
+    positionTitle: kind === "non_executive" ? position || null : null,
+  }), [company.name, first, last, kind, starts, ends, basis, amount, duties, unit, units, institution, plate, position]);
   const letter = edited ?? auto;
 
-  if (!signatories) return (
-    <Card><CardBody className="text-[13px] text-ink-2">Before adding contract staff, set {company.name}&apos;s two signatories and upload their signatures under <b>Human Resources → Companies → {company.name} → Signatories</b>.</CardBody></Card>
-  );
 
   return (
     <form action={action} encType="multipart/form-data" className="flex flex-col gap-5">
@@ -75,9 +76,13 @@ export function ContractStaffForm({ company, units, signatories, defaultKind }: 
       </Card>
 
       <Card>
-        <CardHeader title={kind === "driver" ? "Licence and vehicle" : "School"} />
+        <CardHeader title={kind === "driver" ? "Licence and vehicle" : kind === "non_executive" ? "Position" : "School"} />
         <CardBody className="grid gap-4 sm:grid-cols-2">
-          {kind === "driver" ? <>
+          {kind === "non_executive" ? (
+            <Field label="Job title" required error={fe.position_title} className="sm:col-span-2" hint="Shown on their contract and ID card">
+              <Input name="position_title" required maxLength={120} value={position} onChange={(e) => setPosition(e.target.value)} placeholder="e.g. Operations Associate, Community Lead" />
+            </Field>
+          ) : kind === "driver" ? <>
             <Field label="Driver's licence number" required error={fe.licence_no}><Input name="licence_no" required maxLength={40} /></Field>
             <Field label="Licence expires"><Input name="licence_expiry" type="date" /></Field>
             <Field label="Vehicle type"><Input name="vehicle_type" maxLength={60} placeholder="e.g. Toyota Sienna, Keke, Motorcycle" /></Field>
@@ -103,7 +108,7 @@ export function ContractStaffForm({ company, units, signatories, defaultKind }: 
       </Card>
 
       <Card>
-        <CardHeader title="Contract letter" description={`Signed by ${signatories.ceo} and ${signatories.partner}. Drafted from the details above; you can edit it.`} />
+        <CardHeader title="Contract letter" description={`${missingSigner ? "Not ready to sign" : ceoOnly ? `Signed by ${signatories.ceo} (CEO) alone` : `Signed by ${signatories.ceo} and ${signatories.partner}`}. Drafted from the details above; you can edit it.`} />
         <CardBody className="grid gap-2">
           <Textarea rows={14} className="font-mono text-[12px]" value={letter} onChange={(e) => setEdited(e.target.value)} aria-label="Contract letter" />
           {edited !== null && <button type="button" className="justify-self-start text-[12px] text-navy-700 underline" onClick={() => setEdited(null)}>Redraft from the details</button>}
@@ -112,8 +117,10 @@ export function ContractStaffForm({ company, units, signatories, defaultKind }: 
       </Card>
 
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <div className="flex-1"><FormMessage state={state?.ok ? null : state} /></div>
-        <SubmitButton size="lg" pendingText="Adding…">Add and issue contract</SubmitButton>
+        <div className="flex-1">{missingSigner
+          ? <p className="text-[12.5px] text-brand-red">Set {missingSigner} as a signatory and upload their signature first, under Human Resources → Companies → {company.name} → Signatories.</p>
+          : <FormMessage state={state?.ok ? null : state} />}</div>
+        <SubmitButton size="lg" pendingText="Adding…" disabled={!!missingSigner}>Add and issue contract</SubmitButton>
       </div>
     </form>
   );

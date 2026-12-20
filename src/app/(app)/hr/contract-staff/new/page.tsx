@@ -22,7 +22,7 @@ export default async function NewContractStaff({ searchParams }: { searchParams:
   return (
     <div className="max-w-3xl">
       <PageHeader title={`Add contract staff · ${c.name}`} breadcrumb={[{ label: "Contract staff", href: `/hr/contract-staff?company=${c.short_code}` }, { label: "Add" }]} />
-      <ContractStaffForm company={{ id: c.id, name: c.name }} units={units ?? []} signatories={ceo && partner ? { ceo, partner } : null}
+      <ContractStaffForm company={{ id: c.id, name: c.name }} units={units ?? []} signatories={{ ceo, partner }}
         defaultKind={sp.kind && sp.kind in CONTRACT_KINDS ? sp.kind as ContractKind : undefined} />
     </div>
   );

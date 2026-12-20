@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { validatePhoto } from "@/lib/kyc";
 import type { ActionState } from "@/components/ui/form";
 import { dbError, emptyToNull, zodToState } from "./_util";
-import { CONTRACT_KINDS, PAY_BASIS, SIGNATORY_SLOTS } from "@/lib/contracts";
+import { CEO_ONLY, CONTRACT_KINDS, PAY_BASIS, SIGNATORY_SLOTS } from "@/lib/contracts";
 
 type R = { ok: boolean; error?: string; id?: string };
 const uuid = z.string().uuid();
@@ -64,10 +64,11 @@ const NewContractSchema = z.object({
   duties: optText(4000),
   letter: z.string().trim().min(50, "The letter is too short").max(20000),
   licence_no: optText(40), licence_expiry: z.preprocess(emptyToNull, date.nullable()), vehicle_type: optText(60), vehicle_plate: optText(20),
-  institution: optText(160), faculty: optText(160), level: optText(30), matric_no: optText(40),
+  institution: optText(160), faculty: optText(160), level: optText(30), matric_no: optText(40), position_title: optText(120),
 }).refine((v) => !v.ends_on || v.ends_on >= v.starts_on, { message: "The end date must be after the start date", path: ["ends_on"] })
   .refine((v) => v.kind !== "driver" || (!!v.licence_no && !!v.vehicle_plate), { message: "Enter the driver's licence number and vehicle plate", path: ["licence_no"] })
-  .refine((v) => v.kind === "driver" || !!v.institution, { message: "Enter their school or institution", path: ["institution"] });
+  .refine((v) => !v.kind.startsWith("student_") || !!v.institution, { message: "Enter their school or institution", path: ["institution"] })
+  .refine((v) => v.kind !== "non_executive" || !!v.position_title, { message: "Enter their job title", path: ["position_title"] });
 
 /** HR adds a contract staff member to a venture company and issues their signed contract in one step. */
 export async function createContractStaff(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -82,13 +83,15 @@ export async function createContractStaff(_: ActionState, fd: FormData): Promise
 
   // Check the signatories before creating anything
   const { data: sigs } = await supabase.from("company_signatories").select("slot,signature_path").eq("company_id", d.company_id);
-  if ((sigs ?? []).filter((x) => x.signature_path).length < 2) return { ok: false, error: "Set both signatories and upload their signatures first (HR > Companies > this company > Signatories)." };
+  const signed = (slot: string) => (sigs ?? []).some((x) => x.slot === slot && x.signature_path);
+  if (!signed("ceo")) return { ok: false, error: "Set the CEO as a signatory and upload their signature first (HR > Companies > this company > Signatories)." };
+  if (!CEO_ONLY.includes(d.kind) && !signed("partnerships")) return { ok: false, error: "Set both signatories and upload their signatures first (HR > Companies > this company > Signatories)." };
   const { data: role } = await supabase.from("roles").select("id").eq("key", "company_staff").single();
   if (!role) return { ok: false, error: "The venture staff role is missing." };
 
   const { data: emp, error } = await supabase.from("employees").insert({
     first_name: d.first_name, last_name: d.last_name, email: d.email, phone: d.phone, company_id: d.company_id, department_id: d.department_id,
-    role_id: role.id, job_title: CONTRACT_KINDS[d.kind], employment_type: "contract", employment_status: "active", hire_date: d.starts_on,
+    role_id: role.id, job_title: d.kind === "non_executive" && d.position_title ? d.position_title : CONTRACT_KINDS[d.kind], employment_type: "contract", employment_status: "active", hire_date: d.starts_on,
   }).select("id").single();
   if (error || !emp) return { ok: false, error: error ? dbError(error) : "Could not add them" };
 
@@ -111,7 +114,7 @@ export async function createContractStaff(_: ActionState, fd: FormData): Promise
     p_employee: emp.id, p_kind: d.kind, p_starts: d.starts_on, p_ends: d.ends_on, p_pay_basis: d.pay_basis, p_pay_amount: d.pay_amount,
     p_duties: d.duties, p_letter: d.letter,
     p_details: { licence_no: d.licence_no, licence_expiry: d.licence_expiry, vehicle_type: d.vehicle_type, vehicle_plate: d.vehicle_plate,
-      institution: d.institution, faculty: d.faculty, level: d.level, matric_no: d.matric_no },
+      institution: d.institution, faculty: d.faculty, level: d.level, matric_no: d.matric_no, position_title: d.position_title },
   });
   if (cErr) return { ok: false, error: `${d.first_name} was added, but the contract was not issued: ${fail(cErr).error}` };
   revalidatePath("/hr/contract-staff");

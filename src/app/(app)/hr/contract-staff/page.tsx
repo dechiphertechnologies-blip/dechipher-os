@@ -26,7 +26,7 @@ export default async function ContractStaff({ searchParams }: { searchParams: Pr
   if (!company) return <EmptyState icon={<FileSignature />} title="No venture companies yet" />;
   const kind = sp.kind && sp.kind in CONTRACT_KINDS ? sp.kind : null;
   let q = supabase.from("contract_engagements")
-    .select("id,code,kind,starts_on,ends_on,pay_basis,pay_amount,status,vehicle_plate,institution, employee:employees!contract_engagements_employee_id_fkey(id,first_name,last_name,avatar_url,phone, department:departments!employees_department_id_fkey(name))")
+    .select("id,code,kind,starts_on,ends_on,pay_basis,pay_amount,status,vehicle_plate,institution,position_title, employee:employees!contract_engagements_employee_id_fkey(id,first_name,last_name,avatar_url,phone, department:departments!employees_department_id_fkey(name))")
     .eq("company_id", company.id).order("created_at", { ascending: false });
   if (kind) q = q.eq("kind", kind);
   q = sp.status === "ended" ? q.eq("status", "ended") : q.eq("status", "active");
@@ -36,7 +36,7 @@ export default async function ContractStaff({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title="Contract staff" description={`${company.name}: drivers, student representatives and student ambassadors, with contracts signed by the company's two signatories.`}
+      <PageHeader title="Contract staff" description={`${company.name}: drivers, student representatives, student ambassadors and non-executive team members, with signed contracts and ID cards.`}
         actions={<Button asChild><Link href={`/hr/contract-staff/new?company=${company.short_code}${kind ? `&kind=${kind}` : ""}`}><Plus /> Add contract staff</Link></Button>} />
       <HrNav active="contract-staff" canManage />
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
@@ -65,7 +65,7 @@ export default async function ContractStaff({ searchParams }: { searchParams: Pr
                     <TD><Link href={`/hr/contract-staff/${r.id}`} className="flex items-center gap-2.5"><Avatar person={e} size="md" className="ring-0" />
                       <span className="min-w-0"><span className="block truncate font-medium text-ink hover:text-navy-700">{fullName(e)}</span><span className="block truncate text-[11.5px] text-muted">{e.phone ?? ""}{e.department ? ` · ${e.department.name}` : ""}</span></span></Link></TD>
                     <TD className="whitespace-nowrap">{CONTRACT_KINDS[r.kind as ContractKind]}</TD>
-                    <TD className="max-w-[200px] truncate text-ink-2">{r.kind === "driver" ? r.vehicle_plate : r.institution}</TD>
+                    <TD className="max-w-[200px] truncate text-ink-2">{r.kind === "driver" ? r.vehicle_plate : r.kind === "non_executive" ? r.position_title : r.institution}</TD>
                     <TD className="whitespace-nowrap text-ink-2">{date(r.starts_on, "d MMM yyyy")}{r.ends_on ? ` – ${date(r.ends_on, "d MMM yyyy")}` : " onwards"}</TD>
                     <TD className="whitespace-nowrap text-ink-2">{r.pay_basis === "unpaid" ? "Unpaid" : `${r.pay_amount != null ? "₦" + Number(r.pay_amount).toLocaleString("en-NG") + " · " : ""}${PAY_BASIS[r.pay_basis as PayBasis]}`}</TD>
                     <TD><Link href={`/hr/contract-staff/${r.id}`} className="font-mono text-[12px] text-navy-700 hover:underline">{r.code}</Link> {r.status === "ended" && <Badge tone="neutral">Ended</Badge>}</TD>

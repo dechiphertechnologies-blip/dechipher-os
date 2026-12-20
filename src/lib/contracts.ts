@@ -1,11 +1,15 @@
-/** Contract staff of venture companies: drivers, student representatives and student ambassadors. */
+/** Contract staff of venture companies: drivers, student representatives, student ambassadors and non-executive team members. */
 
 export const CONTRACT_KINDS = {
   driver: "Driver",
   student_representative: "Student Representative",
   student_ambassador: "Student Ambassador",
+  non_executive: "Non-Executive Team Member",
 } as const;
 export type ContractKind = keyof typeof CONTRACT_KINDS;
+
+/** Signed by the CEO alone; every other kind is signed by both signatories */
+export const CEO_ONLY: ContractKind[] = ["non_executive"];
 
 export const PAY_BASIS = {
   monthly: "Monthly",
@@ -26,6 +30,7 @@ export const DEFAULT_DUTIES: Record<ContractKind, string> = {
   driver: "Carry passengers and deliveries safely and on time; keep the vehicle clean, roadworthy and documented; follow the routes, fares and app procedures set by the company; report incidents and faults immediately.",
   student_representative: "Represent the company on campus; gather feedback from students and pass it on; help organise campus activities and onboarding; act as the first point of contact between students and the company.",
   student_ambassador: "Promote the company's services among students; share official information and campaigns on campus and online; refer new users; uphold the company's image at all times.",
+  non_executive: "Support the company's work in your assigned area; attend team meetings and report progress to management; keep company information confidential; represent the company professionally at all times.",
 };
 
 const naira = (n: number) => "₦" + n.toLocaleString("en-NG", { maximumFractionDigits: 2 });
@@ -34,12 +39,12 @@ const day = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString("en-
 export type LetterInput = {
   company: string; name: string; kind: ContractKind; startsOn: string; endsOn: string | null;
   payBasis: PayBasis; payAmount: number | null; duties: string; unit?: string | null;
-  institution?: string | null; vehiclePlate?: string | null;
+  institution?: string | null; vehiclePlate?: string | null; positionTitle?: string | null;
 };
 
 /** A plain-language contract letter, in Markdown, drafted from the form. HR can edit it before issuing. */
 export function draftContractLetter(i: LetterInput) {
-  const role = CONTRACT_KINDS[i.kind];
+  const role = i.kind === "non_executive" && i.positionTitle ? `${i.positionTitle} (non-executive team member)` : CONTRACT_KINDS[i.kind];
   const pay = i.payBasis === "unpaid" ? "This is a voluntary role and carries no pay."
     : i.payAmount ? `You will be paid ${naira(i.payAmount)} ${({ monthly: "per month", per_trip: "per completed trip", commission: "as commission, as agreed in writing", stipend: "per month as a stipend" } as const)[i.payBasis]}.`
     : `Pay is on a ${PAY_BASIS[i.payBasis].toLowerCase()} basis, as agreed in writing.`;

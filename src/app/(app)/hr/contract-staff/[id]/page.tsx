@@ -35,13 +35,13 @@ export default async function ContractPage({ params, searchParams }: { params: P
   const admin = createAdminClient();
   const [{ data: s1 }, { data: s2 }, { data: card }] = await Promise.all([
     admin.storage.from("signatures").createSignedUrl(k.ceo_signature_path, 600),
-    admin.storage.from("signatures").createSignedUrl(k.partner_signature_path, 600),
+    k.partner_signature_path ? admin.storage.from("signatures").createSignedUrl(k.partner_signature_path, 600) : Promise.resolve({ data: null }),
     supabase.from("staff_id_cards").select("card_no,status").eq("employee_id", e.id).eq("status", "active").maybeSingle(),
   ]);
   const name = fullName(e);
   const facts: [string, string][] = [
     ["Role", CONTRACT_KINDS[k.kind as ContractKind]], ["Staff no.", e.employee_no], ["Unit", e.department?.name ?? "—"], ["Phone", e.phone ?? "—"],
-    ...(k.kind === "driver" ? [["Licence", `${k.licence_no ?? "—"}${k.licence_expiry ? ` (expires ${date(k.licence_expiry)})` : ""}`], ["Vehicle", [k.vehicle_type, k.vehicle_plate].filter(Boolean).join(" · ") || "—"]] as [string, string][]
+    ...(k.kind === "non_executive" ? [["Position", k.position_title ?? "—"]] as [string, string][] : k.kind === "driver" ? [["Licence", `${k.licence_no ?? "—"}${k.licence_expiry ? ` (expires ${date(k.licence_expiry)})` : ""}`], ["Vehicle", [k.vehicle_type, k.vehicle_plate].filter(Boolean).join(" · ") || "—"]] as [string, string][]
       : [["School", k.institution ?? "—"], ["Faculty / level", [k.faculty, k.level].filter(Boolean).join(" · ") || "—"], ["Matric no.", k.matric_no ?? "—"]] as [string, string][]),
     ["Period", `${date(k.starts_on)}${k.ends_on ? ` to ${date(k.ends_on)}` : " onwards"}`],
     ["Pay", k.pay_basis === "unpaid" ? "Unpaid" : `${k.pay_amount != null ? "₦" + Number(k.pay_amount).toLocaleString("en-NG") + ", " : ""}${PAY_BASIS[k.pay_basis as PayBasis].toLowerCase()}`],
@@ -69,7 +69,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
             </div>
             <Markdown text={k.letter} />
             <div className="mt-10 grid grid-cols-2 gap-8">
-              {[{ url: s1?.signedUrl, n: k.ceo_name, t: k.ceo_title }, { url: s2?.signedUrl, n: k.partner_name, t: k.partner_title }].map((g, i) => (
+              {[{ url: s1?.signedUrl, n: k.ceo_name, t: k.ceo_title }, ...(k.partner_name ? [{ url: s2?.signedUrl, n: k.partner_name, t: k.partner_title ?? "" }] : [])].map((g, i) => (
                 <div key={i}>
                   <div className="flex h-16 items-end border-b border-navy-800/50">{g.url && <img src={g.url} alt={`${g.t} signature`} className="max-h-14 max-w-[180px] object-contain" />}</div>
                   <div className="mt-1.5 text-[12.5px]"><div className="font-semibold text-ink">{g.n}</div><div className="text-muted">{g.t}, for {c.name}</div></div>
@@ -94,7 +94,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
             {k.status === "active" && <CardBody className="border-t border-line"><EndContractButton contractId={k.id} name={name} /></CardBody>}
           </Card>
           <Card>
-            <CardHeader title="ID card" description={`Signed by ${k.ceo_name} and ${k.partner_name}`} />
+            <CardHeader title="ID card" description={k.partner_name ? `Signed by ${k.ceo_name} and ${k.partner_name}` : `Signed by ${k.ceo_name} (CEO)`} />
             <CardBody className="flex flex-col gap-3 text-[12.5px]">
               {card ? <p>Card <span className="font-mono">{card.card_no}</span> is active. <Link href={`/hr/id-cards/${e.id}`} className="text-navy-700 hover:underline">View and print</Link></p>
                 : k.status === "active" ? <IssueButton employeeId={e.id} /> : <p className="text-muted">No active card.</p>}

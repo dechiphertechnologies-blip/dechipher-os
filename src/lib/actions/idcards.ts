@@ -52,7 +52,7 @@ export async function issueIdCard(employeeId: string) {
   }).select("card_no").single();
   if (error) return { ok: false, error: dbError(error) };
   if (employeeId !== s.employee.id) await createAdminClient().from("notifications").insert({
-    recipient_id: employeeId, type: "id_card_issued", title: "Your staff ID card is ready", body: `Card ${card.card_no}, signed by ${contract ? `${contract.ceo_name} and ${contract.partner_name}` : "HR"}.`, link: (await staffHomeLinks(employeeId)).idCard,
+    recipient_id: employeeId, type: "id_card_issued", title: "Your staff ID card is ready", body: `Card ${card.card_no}, signed by ${contract ? [contract.ceo_name, contract.partner_name].filter(Boolean).join(" and ") : "HR"}.`, link: (await staffHomeLinks(employeeId)).idCard,
   });
   revalidatePath("/hr/id-cards", "layout");
   return { ok: true, card_no: card.card_no };
