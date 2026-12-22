@@ -1,6 +1,6 @@
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { ChatApp, type Conversation, type ChatMessage, type Person, type CompanyBadge } from "@/components/communication/chat-app";
+import { ChatApp, MSG_COLUMNS, type Conversation, type ChatMessage, type Person, type CompanyBadge } from "@/components/communication/chat-app";
 
 export const metadata = { title: "Communication" };
 
@@ -23,7 +23,7 @@ export default async function Communication({ searchParams }: { searchParams: Pr
   let names: Person[] = [];
   if (active) {
     const [{ data: msgs }, { data: mem }, { data: posters }] = await Promise.all([
-      supabase.from("messages").select("id,conversation_id,sender_id,body,created_at,edited_at,deleted_at").eq("conversation_id", active.id).order("created_at", { ascending: false }).limit(80),
+      supabase.from("messages").select(MSG_COLUMNS).eq("conversation_id", active.id).order("created_at", { ascending: false }).limit(80),
       supabase.from("conversation_members").select("employee_id").eq("conversation_id", active.id),
       // a venture's company group has posters from outside Dechipher's directory
       active.kind === "company" ? supabase.rpc("conversation_people", { p_conv: active.id }) : Promise.resolve({ data: [] as { id: string; first_name: string; last_name: string; job_title: string | null; avatar_url: string | null }[] }),

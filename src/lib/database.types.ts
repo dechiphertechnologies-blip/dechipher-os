@@ -875,14 +875,14 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "body": string,"conversation_id": string,"created_at": string,"deleted_at": string | null,"edited_at": string | null,"id": string,"sender_id": string | null
+                    "body": string,"conversation_id": string,"created_at": string,"deleted_at": string | null,"edited_at": string | null,"id": string,"sender_id": string | null,"attachment_path": string | null,"attachment_name": string | null,"attachment_type": string | null,"attachment_size": number | null,"attachment_kind": string | null,"duration_ms": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"conversation_id": string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"sender_id"?: string | null
+                    "body": string,"conversation_id": string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"sender_id"?: string | null,"attachment_path"?: string | null,"attachment_name"?: string | null,"attachment_type"?: string | null,"attachment_size"?: number | null,"attachment_kind"?: string | null,"duration_ms"?: number | null
                   }
                   Update: {
-                    "body"?: string,"conversation_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"sender_id"?: string | null
+                    "body"?: string,"conversation_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"sender_id"?: string | null,"attachment_path"?: string | null,"attachment_name"?: string | null,"attachment_type"?: string | null,"attachment_size"?: number | null,"attachment_kind"?: string | null,"duration_ms"?: number | null
                   }
                   Relationships: [
                     {

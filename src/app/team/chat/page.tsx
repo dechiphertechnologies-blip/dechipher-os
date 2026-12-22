@@ -1,6 +1,6 @@
 import { requireTeamSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { ChatApp, type Conversation, type ChatMessage, type Person, type CompanyBadge } from "@/components/communication/chat-app";
+import { ChatApp, MSG_COLUMNS, type Conversation, type ChatMessage, type Person, type CompanyBadge } from "@/components/communication/chat-app";
 
 export const metadata = { title: "Group chat" };
 
@@ -24,7 +24,7 @@ export default async function TeamChat({ searchParams }: { searchParams: Promise
   let names: Person[] = [];
   if (active) {
     const [{ data: msgs }, { data: posters }] = await Promise.all([
-      supabase.from("messages").select("id,conversation_id,sender_id,body,created_at,edited_at,deleted_at").eq("conversation_id", active.id).order("created_at", { ascending: false }).limit(80),
+      supabase.from("messages").select(MSG_COLUMNS).eq("conversation_id", active.id).order("created_at", { ascending: false }).limit(80),
       supabase.rpc("conversation_people", { p_conv: active.id }),
     ]);
     messages = ((msgs ?? []) as ChatMessage[]).reverse();

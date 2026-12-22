@@ -1,8 +1,9 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Building2, Hash, Users, MessageCircle, FolderKanban, Plus, Search, Send, Pencil, Trash2, UserPlus, LogOut, X } from "lucide-react";
+import { ArrowLeft, Building2, Hash, Users, MessageCircle, FolderKanban, Paperclip, Mic, Square, FileText, Download, Loader2, Plus, Search, Send, Pencil, Trash2, UserPlus, LogOut, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { CompanyLogo } from "@/components/companies/company-logo";
@@ -12,7 +13,19 @@ export type Conversation = {
   id: string; kind: "direct" | "group" | "department" | "project" | "company"; title: string | null; subtitle: string | null; other_id: string | null;
   last_message_at: string | null; last_body: string | null; last_sender: string | null; unread: number; member_count: number | null;
 };
-export type ChatMessage = { id: string; conversation_id: string; sender_id: string | null; body: string; created_at: string; edited_at: string | null; deleted_at: string | null };
+export type ChatMessage = {
+  id: string; conversation_id: string; sender_id: string | null; body: string; created_at: string; edited_at: string | null; deleted_at: string | null;
+  attachment_path?: string | null; attachment_name?: string | null; attachment_type?: string | null; attachment_size?: number | null;
+  attachment_kind?: "audio" | "image" | "video" | "file" | null; duration_ms?: number | null;
+};
+/** Columns to load for a message, including any attachment */
+export const MSG_COLUMNS = "id,conversation_id,sender_id,body,created_at,edited_at,deleted_at,attachment_path,attachment_name,attachment_type,attachment_size,attachment_kind,duration_ms";
+const MAX_FILE_MB = 25;
+const kindOf = (type: string): NonNullable<ChatMessage["attachment_kind"]> =>
+  type.startsWith("image/") ? "image" : type.startsWith("audio/") ? "audio" : type.startsWith("video/") ? "video" : "file";
+const safeName = (n: string) => n.normalize("NFKD").replace(/[^\w.\- ]+/g, "").replace(/\s+/g, "-").slice(-100) || "file";
+const sizeLabel = (b?: number | null) => !b ? "" : b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`;
+const clock = (ms: number) => { const t = Math.round(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 export type CompanyBadge = { name: string; logo_url: string | null; brand_color: string; is_home: boolean };
 export type Person = { id: string; name: string; first_name: string; job_title: string | null; avatar_url: string | null; department: string | null };
 
@@ -63,6 +76,9 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
   const [dialog, setDialog] = useState<null | "dm" | "group" | "info">(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [recording, setRecording] = useState<{ started: number; elapsed: number } | null>(null);
+  const recorder = useRef<{ rec: MediaRecorder; chunks: Blob[]; stream: MediaStream; cancel: boolean; timer: ReturnType<typeof setInterval> } | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const activeId = active?.id ?? null;
   const byId = useMemo(() => new Map([...names, ...people].map((p) => [p.id, p])), [people, names]);
@@ -89,7 +105,7 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
       setInbox((cur) => {
         const i = cur.findIndex((x) => x.id === m.conversation_id);
         if (i < 0) { r.refresh(); return cur; }
-        const c = { ...cur[i], last_message_at: m.created_at, last_body: m.body, last_sender: names.get(m.sender_id ?? "")?.first_name ?? null,
+        const c = { ...cur[i], last_message_at: m.created_at, last_body: m.body.trim() || (m.attachment_kind === "audio" ? "Voice note" : m.attachment_kind === "image" ? "Photo" : m.attachment_kind === "video" ? "Video" : `File: ${m.attachment_name ?? "attachment"}`), last_sender: names.get(m.sender_id ?? "")?.first_name ?? null,
           unread: m.conversation_id === open || m.sender_id === self ? 0 : cur[i].unread + 1 };
         return [c, ...cur.slice(0, i), ...cur.slice(i + 1)];
       });
@@ -130,13 +146,63 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
       setMsgs((cur) => cur.map((x) => (x.id === editing ? { ...x, body, edited_at: new Date().toISOString() } : x)));
       setEditing(null); setText(""); return;
     }
-    const { data, error } = await supabase.from("messages").insert({ conversation_id: activeId, body }).select("id,conversation_id,sender_id,body,created_at,edited_at,deleted_at").single();
+    const { data, error } = await supabase.from("messages").insert({ conversation_id: activeId, body }).select(MSG_COLUMNS).single();
     setSending(false);
     if (error || !data) return setErr("Message not sent. Check your connection and try again.");
     setText("");
     setMsgs((cur) => (cur.some((x) => x.id === data.id) ? cur : [...cur, data as ChatMessage]));
     setInbox((cur) => { const i = cur.findIndex((x) => x.id === activeId); if (i < 0) return cur; const c = { ...cur[i], last_message_at: data.created_at, last_body: body, last_sender: byId.get(me)?.first_name ?? null }; return [c, ...cur.slice(0, i), ...cur.slice(i + 1)]; });
   }
+
+  /** Uploads a file into the conversation's folder and sends it, with any typed text as the caption. */
+  async function sendFile(file: Blob, name: string, durationMs?: number) {
+    if (!activeId || sending) return;
+    if (file.size > MAX_FILE_MB * 1048576) return setErr(`Files can be up to ${MAX_FILE_MB} MB.`);
+    if (file.size === 0) return setErr("That file is empty.");
+    setSending(true); setErr(null);
+    const type = file.type || "application/octet-stream";
+    const path = `${activeId}/${crypto.randomUUID()}-${safeName(name)}`;
+    const { error: upErr } = await supabase.storage.from("chat-files").upload(path, file, { contentType: type, upsert: false });
+    if (upErr) { setSending(false); return setErr(`Upload failed: ${upErr.message}`); }
+    const caption = editing ? "" : text.trim();
+    const { data, error } = await supabase.from("messages").insert({
+      conversation_id: activeId, body: caption, attachment_path: path, attachment_name: name.slice(0, 255), attachment_type: type.slice(0, 120),
+      attachment_size: file.size, attachment_kind: kindOf(type), duration_ms: durationMs ? Math.round(durationMs) : null,
+    }).select(MSG_COLUMNS).single();
+    setSending(false);
+    if (error || !data) { await supabase.storage.from("chat-files").remove([path]); return setErr("Not sent. Check your connection and try again."); }
+    if (caption) setText("");
+    setMsgs((cur) => (cur.some((x) => x.id === data.id) ? cur : [...cur, data as ChatMessage]));
+    setInbox((cur) => { const i = cur.findIndex((x) => x.id === activeId); if (i < 0) return cur; const c = { ...cur[i], last_message_at: data.created_at, last_body: caption || (kindOf(type) === "audio" ? "Voice note" : kindOf(type) === "image" ? "Photo" : kindOf(type) === "video" ? "Video" : `File: ${name}`), last_sender: byId.get(me)?.first_name ?? null }; return [c, ...cur.slice(0, i), ...cur.slice(i + 1)]; });
+  }
+
+  async function startRecording() {
+    setErr(null);
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return setErr("Voice notes aren't supported in this browser.");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported(t));
+      const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      const started = Date.now();
+      const state = { rec, chunks: [] as Blob[], stream, cancel: false, timer: setInterval(() => setRecording({ started, elapsed: Date.now() - started }), 250) };
+      rec.ondataavailable = (ev) => { if (ev.data.size) state.chunks.push(ev.data); };
+      rec.onstop = () => {
+        clearInterval(state.timer); stream.getTracks().forEach((t) => t.stop()); setRecording(null); recorder.current = null;
+        if (state.cancel) return;
+        const type = rec.mimeType || mime || "audio/webm";
+        const blob = new Blob(state.chunks, { type: type.split(";")[0] });
+        const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+        void sendFile(blob, `voice-note-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.${ext}`, Date.now() - started);
+      };
+      recorder.current = state;
+      rec.start(250);
+      setRecording({ started, elapsed: 0 });
+    } catch {
+      setErr("Couldn't use the microphone. Allow microphone access for this site in your browser settings, then try again.");
+    }
+  }
+  const stopRecording = (cancel: boolean) => { const r = recorder.current; if (!r) return; r.cancel = cancel; if (r.rec.state !== "inactive") r.rec.stop(); };
+  useEffect(() => () => { const r = recorder.current; if (r) { r.cancel = true; if (r.rec.state !== "inactive") r.rec.stop(); } }, []);
 
   async function remove(id: string) {
     if (!confirm("Delete this message for everyone?")) return;
@@ -228,13 +294,16 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
                         {!grouped && <div className={cn("mb-0.5 text-[11px] text-muted", mine && "text-right")}>{!mine && active.kind !== "direct" && <span className="mr-1.5 font-semibold text-ink-2">{p?.name ?? "Former member"}</span>}{time(m.created_at)}</div>}
                         <div className={cn("whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[13.5px] leading-[1.5]",
                           m.deleted_at ? "border border-dashed border-line bg-white italic text-muted" : mine ? "rounded-tr-sm bg-navy-800 text-white" : "rounded-tl-sm bg-surface text-ink")}>
-                          {m.deleted_at ? "This message was deleted" : <Linkified text={m.body} />}
+                          {m.deleted_at ? "This message was deleted" : <>
+                            {m.attachment_path && <Attachment m={m} mine={mine} />}
+                            {m.body.trim() && <span className={m.attachment_path ? "mt-1.5 block" : undefined}><Linkified text={m.body} /></span>}
+                          </>}
                           {m.edited_at && !m.deleted_at && <span className={cn("ml-1.5 text-[10.5px]", mine ? "text-navy-200" : "text-muted")}>(edited)</span>}
                         </div>
                       </div>
                       {mine && !m.deleted_at && (
                         <div className="flex items-center gap-0.5 self-center opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
-                          <button type="button" onClick={() => { setEditing(m.id); setText(m.body); }} className="rounded p-1 text-muted hover:bg-surface hover:text-navy-800" aria-label="Edit message"><Pencil className="size-3.5" /></button>
+                          {(m.body.trim() || !m.attachment_path) && <button type="button" onClick={() => { setEditing(m.id); setText(m.body); }} className="rounded p-1 text-muted hover:bg-surface hover:text-navy-800" aria-label="Edit message"><Pencil className="size-3.5" /></button>}
                           <button type="button" onClick={() => remove(m.id)} className="rounded p-1 text-muted hover:bg-surface hover:text-brand-red" aria-label="Delete message"><Trash2 className="size-3.5" /></button>
                         </div>
                       )}
@@ -246,13 +315,27 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
             </div>
             {err && <p className="mx-4 mb-2 rounded-md bg-brand-red/10 px-3 py-1.5 text-[12px] text-brand-red">{err}</p>}
             {editing && <div className="mx-4 mb-1 flex items-center justify-between rounded-md bg-amber-50 px-3 py-1.5 text-[12px] text-amber-900">Editing your message<button type="button" onClick={() => { setEditing(null); setText(""); }} aria-label="Cancel edit"><X className="size-3.5" /></button></div>}
+            {recording ? (
+              <div className="flex items-center gap-3 border-t border-line p-3">
+                <span className="size-2.5 animate-pulse rounded-full bg-brand-red" aria-hidden />
+                <span className="flex-1 text-[13px] font-medium tabular-nums text-ink">Recording {clock(recording.elapsed)}</span>
+                <Button type="button" variant="ghost" onClick={() => stopRecording(true)}>Cancel</Button>
+                <Button type="button" variant="accent" onClick={() => stopRecording(false)} aria-label="Stop and send voice note"><Square className="fill-current" /> Send</Button>
+              </div>
+            ) : (
             <form onSubmit={send} className="flex items-end gap-2 border-t border-line p-3">
+              <input ref={fileInput} type="file" className="sr-only" aria-label="Attach a file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void sendFile(f, f.name); }} />
+              {!editing && <Button type="button" variant="ghost" disabled={sending} onClick={() => fileInput.current?.click()} aria-label="Attach a photo, video or file" title="Photo, video or file"><Paperclip /></Button>}
               <textarea value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={4000}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
+                onPaste={(e) => { const f = Array.from(e.clipboardData.files)[0]; if (f && !editing) { e.preventDefault(); void sendFile(f, f.name || "pasted-image.png"); } }}
                 placeholder={`Message ${active.kind === "direct" ? active.title?.split(" ")[0] : active.title}`} aria-label="Write a message"
                 className="max-h-40 min-h-[42px] flex-1 resize-none rounded-lg border border-line px-3 py-2.5 text-[13.5px] outline-none focus:border-navy-600" />
-              <Button type="submit" variant="accent" disabled={!text.trim() || sending} aria-label="Send"><Send /></Button>
+              {sending ? <Button type="button" variant="accent" disabled aria-label="Sending"><Loader2 className="animate-spin" /></Button>
+                : text.trim() || editing ? <Button type="submit" variant="accent" disabled={!text.trim()} aria-label="Send"><Send /></Button>
+                : <Button type="button" variant="accent" onClick={startRecording} aria-label="Record a voice note" title="Voice note"><Mic /></Button>}
             </form>
+            )}
           </>
         )}
       </section>
@@ -263,6 +346,31 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
         onPick={async (ids, name) => { const { data, error } = await supabase.rpc("create_group", { p_name: name ?? "", p_members: ids }); if (error) return error.message; setDialog(null); router.push(`/communication?c=${data}`); return null; }} />}
       {dialog === "info" && active && <GroupInfo conv={active} members={members} people={people} me={me} onClose={() => setDialog(null)} />}
     </div>
+  );
+}
+
+/** A photo, video, voice note or file inside a message bubble. */
+function Attachment({ m, mine }: { m: ChatMessage; mine: boolean }) {
+  const src = `/chat-file/${m.id}`;
+  if (m.attachment_kind === "image") return (
+    <a href={src} target="_blank" rel="noopener" className="block overflow-hidden rounded-lg">
+      <img src={src} alt={m.attachment_name ?? "Photo"} loading="lazy" className="max-h-72 w-auto max-w-full rounded-lg object-cover" />
+    </a>
+  );
+  if (m.attachment_kind === "video") return <video src={src} controls preload="metadata" className="max-h-72 max-w-full rounded-lg" />;
+  if (m.attachment_kind === "audio") return (
+    <div className="flex min-w-[220px] flex-col gap-1">
+      <audio src={src} controls preload="none" className="h-9 w-full max-w-[280px]" />
+      <span className={cn("text-[11px]", mine ? "text-navy-200" : "text-muted")}>Voice note{m.duration_ms ? ` · ${clock(m.duration_ms)}` : ""}</span>
+    </div>
+  );
+  return (
+    <a href={`${src}?download`} className={cn("flex min-w-[200px] items-center gap-2.5 rounded-lg px-2.5 py-2", mine ? "bg-white/10 hover:bg-white/15" : "bg-white hover:bg-navy-50")}>
+      <FileText className="size-6 shrink-0" />
+      <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{m.attachment_name ?? "File"}</span>
+        <span className={cn("block text-[11px]", mine ? "text-navy-200" : "text-muted")}>{sizeLabel(m.attachment_size)}</span></span>
+      <Download className="size-4 shrink-0" />
+    </a>
   );
 }
 
