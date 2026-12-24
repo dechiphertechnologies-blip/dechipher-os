@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Mail, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-/** Sends a test email to the signed-in admin, so the owner can confirm Gmail is connected. */
+/** Sends a test email to the signed-in admin, so the owner can confirm email is connected. */
 export function TestEmailButton({ to }: { to: string }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -28,7 +28,11 @@ export function TestEmailButton({ to }: { to: string }) {
 
 function explain(reason?: string) {
   if (!reason) return "The email was not sent.";
-  if (/not set|not configured/i.test(reason)) return "Gmail isn't connected yet: add GMAIL_USER and GMAIL_APP_PASSWORD as secrets in Cloudflare (steps above).";
-  if (/invalid login|username and password not accepted|535|badcredentials/i.test(reason)) return "Gmail refused the login. Check GMAIL_USER is the full address and GMAIL_APP_PASSWORD is a Google app password (not the normal password), then try again.";
+  if (/not configured/i.test(reason)) return "Email isn't connected yet: add the Google secrets in Cloudflare (steps above), then try again.";
+  if (/invalid_grant/i.test(reason)) return "Google refused the saved connection: the refresh token has expired or was revoked. Make sure the Google app is \"In production\", create a new refresh token, and replace GMAIL_REFRESH_TOKEN in Cloudflare.";
+  if (/invalid_client|unauthorized_client/i.test(reason)) return "Google didn't accept the client ID or secret. Check GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET in Cloudflare, and that the refresh token was made with that same client.";
+  if (/gmail api 403|insufficient|scope/i.test(reason)) return "Google blocked sending. Make sure the Gmail API is enabled in the Google Cloud project and the refresh token was made with the gmail.send scope.";
+  if (/brevo 401/i.test(reason)) return "Brevo refused the API key. Check BREVO_API_KEY in Cloudflare.";
+  if (/brevo 400/i.test(reason)) return `Brevo refused the email: ${reason.replace(/^brevo 400: /, "")}. The sender address must be verified in Brevo.`;
   return `Not sent: ${reason}`;
 }

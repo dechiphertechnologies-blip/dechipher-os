@@ -1,27 +1,34 @@
 import "server-only";
-import nodemailer, { type Transporter } from "nodemailer";
 import { writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
-/* Email from the company Gmail (dechiphertechnologies@gmail.com).
-   Needs two secrets on the Cloudflare worker (Workers & Pages > dechipher-os > Settings > Variables and Secrets),
-   entered by the owner in the dashboard (never in chat):
-     GMAIL_USER          dechiphertechnologies@gmail.com
-     GMAIL_APP_PASSWORD  a 16-character Google "app password" (requires 2-Step Verification)
-   Without them, nothing is sent and the app carries on (in-app notifications still work). */
+/* Email over HTTPS (Cloudflare Workers can't reliably open SMTP connections to Gmail).
+   Two providers; the first one whose secrets are set is used. Secrets go on the Cloudflare worker
+   (Workers & Pages > dechipher-os > Settings > Variables and Secrets), type Secret, entered by the owner:
+
+   1. Gmail API: sends as the company Gmail itself (recommended without a company domain).
+        GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN   (OAuth client + refresh token with gmail.send)
+        GMAIL_USER (optional, shown as the sender; defaults to the Google account)
+   2. Brevo: BREVO_API_KEY, plus EMAIL_FROM (a sender address verified in Brevo; defaults to GMAIL_USER).
+        Brevo rewrites free-mail senders (gmail.com), so use it with an address on a company domain.
+
+   Without either, nothing is sent and the app carries on (in-app notifications still work). */
 
 export type Mail = { to: string | string[]; subject: string; heading: string; paragraphs: string[]; cta?: { label: string; url: string }; footnote?: string };
 
-let transport: Transporter | null = null;
-function getTransport() {
-  if (transport) return transport;
-  const user = process.env.GMAIL_USER, pass = process.env.GMAIL_APP_PASSWORD;
-  if (!user || !pass) return null;
-  transport = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass: pass.replace(/\s+/g, "") } });
-  return transport;
-}
+export type EmailProvider = "gmail-api" | "brevo";
 
-export const emailConfigured = () => !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) || !!process.env.EMAIL_OUTBOX_DIR;
+const env = (k: string) => (process.env[k] ?? "").trim();
+const DEFAULT_FROM = "dechiphertechnologies@gmail.com";
+const FROM_NAME = "Dechipher Technologies";
+
+export function emailProvider(): EmailProvider | null {
+  if (env("GMAIL_CLIENT_ID") && env("GMAIL_CLIENT_SECRET") && env("GMAIL_REFRESH_TOKEN")) return "gmail-api";
+  if (env("BREVO_API_KEY")) return "brevo";
+  return null;
+}
+export const senderAddress = () => env("EMAIL_FROM") || env("GMAIL_USER") || DEFAULT_FROM;
+export const emailConfigured = () => !!emailProvider() || !!process.env.EMAIL_OUTBOX_DIR;
 
 export function siteUrl() {
   return (process.env.URL || process.env.NEXT_PUBLIC_SITE_URL || "https://dechipher-os.dechipher.workers.dev").replace(/\/$/, "");
@@ -58,13 +65,91 @@ export async function sendMail(m: Mail): Promise<{ sent: boolean; reason?: strin
     await writeFile(join(process.env.EMAIL_OUTBOX_DIR, `${Date.now()}-${Math.random().toString(36).slice(2, 7)}.json`), JSON.stringify({ to, subject: m.subject, text, html }));
     return { sent: true };
   }
-  const t = getTransport();
-  if (!t) return { sent: false, reason: "email not configured" };
+  const provider = emailProvider();
+  if (!provider) return { sent: false, reason: "email not configured" };
   try {
-    await t.sendMail({ from: `"Dechipher Technologies" <${process.env.GMAIL_USER}>`, to: to.length === 1 ? to[0] : undefined, bcc: to.length > 1 ? to : undefined, subject: m.subject, html, text });
+    if (provider === "gmail-api") await sendViaGmail(to, m.subject, html, text);
+    else await sendViaBrevo(to, m.subject, html, text);
     return { sent: true };
   } catch (e) {
-    console.error("[email] send failed:", (e as Error).message);
+    console.error(`[email] ${provider} send failed:`, (e as Error).message);
     return { sent: false, reason: (e as Error).message };
+  }
+}
+
+/* ---------- Gmail API ---------- */
+
+let gToken: { value: string; expires: number } | null = null;
+async function gmailAccessToken() {
+  if (gToken && gToken.expires > Date.now() + 60_000) return gToken.value;
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: env("GMAIL_CLIENT_ID"), client_secret: env("GMAIL_CLIENT_SECRET"), refresh_token: env("GMAIL_REFRESH_TOKEN"), grant_type: "refresh_token" }),
+  });
+  const j = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string; error_description?: string };
+  if (!r.ok || !j.access_token) {
+    gToken = null;
+    throw new Error(`google sign-in failed: ${j.error ?? r.status}${j.error_description ? ` (${j.error_description})` : ""}`);
+  }
+  gToken = { value: j.access_token, expires: Date.now() + (j.expires_in ?? 3600) * 1000 };
+  return gToken.value;
+}
+
+const utf8 = new TextEncoder();
+function b64(s: string) {
+  let bin = "";
+  for (const byte of utf8.encode(s)) bin += String.fromCharCode(byte);
+  return btoa(bin);
+}
+const b64url = (s: string) => b64(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const wrap76 = (s: string) => s.replace(/.{1,76}/g, "$&\r\n");
+const encWord = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(s)}?=`);
+
+async function sendViaGmail(to: string[], subject: string, html: string, text: string) {
+  const from = senderAddress();
+  const boundary = `dos_${crypto.randomUUID()}`;
+  const mime = [
+    `From: "${FROM_NAME}" <${from}>`,
+    // Several recipients go in Bcc so staff don't see each other's addresses.
+    to.length === 1 ? `To: ${to[0]}` : `To: "${FROM_NAME}" <${from}>`,
+    ...(to.length > 1 ? [`Bcc: ${to.join(", ")}`] : []),
+    `Subject: ${encWord(subject)}`,
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    "",
+    `--${boundary}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap76(b64(text)),
+    `--${boundary}`, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap76(b64(html)),
+    `--${boundary}--`, "",
+  ].join("\r\n");
+  const token = await gmailAccessToken();
+  const r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ raw: b64url(mime) }),
+  });
+  if (!r.ok) {
+    const j = (await r.json().catch(() => ({}))) as { error?: { message?: string; status?: string } };
+    throw new Error(`gmail api ${r.status}: ${j.error?.message ?? j.error?.status ?? "request failed"}`);
+  }
+}
+
+/* ---------- Brevo ---------- */
+
+async function sendViaBrevo(to: string[], subject: string, html: string, text: string) {
+  const from = senderAddress();
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": env("BREVO_API_KEY"), "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      sender: { name: FROM_NAME, email: from },
+      to: to.length === 1 ? [{ email: to[0] }] : [{ email: from, name: FROM_NAME }],
+      ...(to.length > 1 ? { bcc: to.map((email) => ({ email })) } : {}),
+      subject, htmlContent: html, textContent: text,
+    }),
+  });
+  if (!r.ok) {
+    const j = (await r.json().catch(() => ({}))) as { code?: string; message?: string };
+    throw new Error(`brevo ${r.status}: ${j.message ?? j.code ?? "request failed"}`);
   }
 }
