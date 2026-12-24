@@ -395,14 +395,14 @@ isOneToOne: false
                   ]
                 },"conversations": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"department_id": string | null,"direct_key": string | null,"id": string,"kind": Database["public"]['Enums']["conversation_kind"],"last_message_at": string | null,"name": string | null,"project_id": string | null,"company_id": string | null
+                    "created_at": string,"created_by": string | null,"department_id": string | null,"direct_key": string | null,"id": string,"kind": Database["public"]['Enums']["conversation_kind"],"last_message_at": string | null,"name": string | null,"project_id": string | null,"company_id": string | null,"counterpart_department_id": string | null,"counterpart_employee_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"direct_key"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["conversation_kind"],"last_message_at"?: string | null,"name"?: string | null,"project_id"?: string | null,"company_id"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"direct_key"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["conversation_kind"],"last_message_at"?: string | null,"name"?: string | null,"project_id"?: string | null,"company_id"?: string | null,"counterpart_department_id"?: string | null,"counterpart_employee_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"direct_key"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["conversation_kind"],"last_message_at"?: string | null,"name"?: string | null,"project_id"?: string | null,"company_id"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"direct_key"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["conversation_kind"],"last_message_at"?: string | null,"name"?: string | null,"project_id"?: string | null,"company_id"?: string | null,"counterpart_department_id"?: string | null,"counterpart_employee_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -875,14 +875,14 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "body": string,"conversation_id": string,"created_at": string,"deleted_at": string | null,"edited_at": string | null,"id": string,"sender_id": string | null,"attachment_path": string | null,"attachment_name": string | null,"attachment_type": string | null,"attachment_size": number | null,"attachment_kind": string | null,"duration_ms": number | null
+                    "body": string,"conversation_id": string,"created_at": string,"deleted_at": string | null,"edited_at": string | null,"id": string,"sender_id": string | null,"attachment_path": string | null,"attachment_name": string | null,"attachment_type": string | null,"attachment_size": number | null,"attachment_kind": string | null,"duration_ms": number | null,"as_department_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"conversation_id": string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"sender_id"?: string | null,"attachment_path"?: string | null,"attachment_name"?: string | null,"attachment_type"?: string | null,"attachment_size"?: number | null,"attachment_kind"?: string | null,"duration_ms"?: number | null
+                    "body": string,"conversation_id": string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"sender_id"?: string | null,"attachment_path"?: string | null,"attachment_name"?: string | null,"attachment_type"?: string | null,"attachment_size"?: number | null,"attachment_kind"?: string | null,"duration_ms"?: number | null,"as_department_id"?: string | null
                   }
                   Update: {
-                    "body"?: string,"conversation_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"sender_id"?: string | null,"attachment_path"?: string | null,"attachment_name"?: string | null,"attachment_type"?: string | null,"attachment_size"?: number | null,"attachment_kind"?: string | null,"duration_ms"?: number | null
+                    "body"?: string,"conversation_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"sender_id"?: string | null,"attachment_path"?: string | null,"attachment_name"?: string | null,"attachment_type"?: string | null,"attachment_size"?: number | null,"attachment_kind"?: string | null,"duration_ms"?: number | null,"as_department_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -2522,6 +2522,12 @@ isOneToOne: false
 "end_contract":
 { Args: { "p_contract": string,"p_note": string }; Returns: undefined
                            },
+"open_desk":
+{ Args: { "p_department": string,"p_employee"?: string,"p_other_department"?: string }; Returns: string
+                           },
+"my_desk_departments":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
 "company_overview":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -2563,7 +2569,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "approval_status": "pending"|"approved"|"rejected","billing_model": "per_scope"|"retainer","conversation_kind": "direct"|"group"|"department"|"project"|"company","employment_status": "active"|"probation"|"on_leave"|"suspended"|"exited","employment_type": "full_time"|"part_time"|"contract"|"intern","engagement_origin": "pitched"|"inbound"|"internal","engagement_type": "venture"|"partnership"|"client_delivery"|"internal","fund_entry_kind": "deposit"|"drawdown"|"refund"|"reversal","id_card_status": "active"|"replaced"|"revoked","invitation_status": "pending"|"accepted"|"revoked","invoice_status": "draft"|"sent"|"partially_paid"|"paid"|"overdue"|"void","kyc_status": "missing"|"submitted"|"approved"|"rejected","lead_stage": "new"|"contacted"|"discovery"|"proposal"|"negotiation"|"won"|"lost","leave_status": "pending"|"approved"|"rejected"|"cancelled","leave_type": "annual"|"sick"|"compassionate"|"unpaid","milestone_status": "pending"|"in_progress"|"completed","payroll_status": "draft"|"submitted"|"approved"|"paid"|"cancelled","priority_level": "low"|"medium"|"high"|"critical","project_status": "planning"|"active"|"on_hold"|"completed"|"cancelled","task_status": "todo"|"in_progress"|"review"|"blocked"|"done","txn_type": "income"|"expense","venture_report_status": "submitted"|"reviewed"|"queried"
+            "approval_status": "pending"|"approved"|"rejected","billing_model": "per_scope"|"retainer","conversation_kind": "direct"|"group"|"department"|"project"|"company"|"desk","employment_status": "active"|"probation"|"on_leave"|"suspended"|"exited","employment_type": "full_time"|"part_time"|"contract"|"intern","engagement_origin": "pitched"|"inbound"|"internal","engagement_type": "venture"|"partnership"|"client_delivery"|"internal","fund_entry_kind": "deposit"|"drawdown"|"refund"|"reversal","id_card_status": "active"|"replaced"|"revoked","invitation_status": "pending"|"accepted"|"revoked","invoice_status": "draft"|"sent"|"partially_paid"|"paid"|"overdue"|"void","kyc_status": "missing"|"submitted"|"approved"|"rejected","lead_stage": "new"|"contacted"|"discovery"|"proposal"|"negotiation"|"won"|"lost","leave_status": "pending"|"approved"|"rejected"|"cancelled","leave_type": "annual"|"sick"|"compassionate"|"unpaid","milestone_status": "pending"|"in_progress"|"completed","payroll_status": "draft"|"submitted"|"approved"|"paid"|"cancelled","priority_level": "low"|"medium"|"high"|"critical","project_status": "planning"|"active"|"on_hold"|"completed"|"cancelled","task_status": "todo"|"in_progress"|"review"|"blocked"|"done","txn_type": "income"|"expense","venture_report_status": "submitted"|"reviewed"|"queried"
           }
           CompositeTypes: {
             [_ in never]: never

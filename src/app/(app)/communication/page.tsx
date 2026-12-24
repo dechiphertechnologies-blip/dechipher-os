@@ -1,6 +1,6 @@
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { ChatApp, MSG_COLUMNS, type Conversation, type ChatMessage, type Person, type CompanyBadge } from "@/components/communication/chat-app";
+import { ChatApp, MSG_COLUMNS, type Conversation, type ChatMessage, type Person, type CompanyBadge, type DeskSetup } from "@/components/communication/chat-app";
 
 export const metadata = { title: "Communication" };
 
@@ -14,7 +14,17 @@ export default async function Communication({ searchParams }: { searchParams: Pr
     supabase.from("employees").select("id,first_name,last_name,job_title,avatar_url, department:departments!employees_department_id_fkey(name)").eq("company_id", s.company.id).neq("employment_status", "exited").order("first_name"),
   ]);
   const list = (convs ?? []) as Conversation[];
-  const { data: groups } = await supabase.from("conversations").select("id, company:companies(name,logo_url,brand_color,is_home)").eq("kind", "company");
+  const [{ data: groups }, { data: speakFor }, { data: depts }, { data: deskRows }] = await Promise.all([
+    supabase.from("conversations").select("id, company:companies(name,logo_url,brand_color,is_home)").eq("kind", "company"),
+    supabase.rpc("my_desk_departments"),
+    supabase.from("home_departments").select("id,name").eq("is_active", true).order("name"),
+    supabase.from("conversations").select("id,department_id,counterpart_department_id").eq("kind", "desk"),
+  ]);
+  const desk: DeskSetup = {
+    speakFor: ((speakFor ?? []) as unknown as string[]),
+    departments: (depts ?? []) as { id: string; name: string }[],
+    desks: Object.fromEntries((deskRows ?? []).map((d) => [d.id, { department_id: d.department_id!, counterpart_department_id: d.counterpart_department_id }])),
+  };
   const companyLogos = Object.fromEntries((groups ?? []).filter((g) => g.company).map((g) => [g.id, g.company as unknown as CompanyBadge]));
   const active = c && /^[0-9a-f-]{36}$/.test(c) ? list.find((x) => x.id === c) ?? null : null;
 
@@ -38,5 +48,5 @@ export default async function Communication({ searchParams }: { searchParams: Pr
     department: (p.department as unknown as { name: string } | null)?.name ?? null,
   }));
 
-  return <ChatApp me={s.employee.id} conversations={list} active={active} initialMessages={messages} members={members} people={directory} names={names} companyLogos={companyLogos} />;
+  return <ChatApp me={s.employee.id} conversations={list} active={active} initialMessages={messages} members={members} people={directory} names={names} companyLogos={companyLogos} desk={desk} />;
 }

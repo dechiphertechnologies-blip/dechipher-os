@@ -3,23 +3,27 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Building2, Hash, Users, MessageCircle, FolderKanban, Paperclip, Mic, Square, FileText, Download, Loader2, Plus, Search, Send, Pencil, Trash2, UserPlus, LogOut, X } from "lucide-react";
+import { ArrowLeft, Building2, Hash, Users, MessageCircle, FolderKanban, Landmark, Paperclip, Mic, Square, FileText, Download, Loader2, Plus, Search, Send, Pencil, Trash2, UserPlus, LogOut, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { CompanyLogo } from "@/components/companies/company-logo";
 import { cn } from "@/lib/utils";
 
 export type Conversation = {
-  id: string; kind: "direct" | "group" | "department" | "project" | "company"; title: string | null; subtitle: string | null; other_id: string | null;
+  id: string; kind: "direct" | "group" | "department" | "project" | "company" | "desk"; title: string | null; subtitle: string | null; other_id: string | null;
   last_message_at: string | null; last_body: string | null; last_sender: string | null; unread: number; member_count: number | null;
 };
 export type ChatMessage = {
   id: string; conversation_id: string; sender_id: string | null; body: string; created_at: string; edited_at: string | null; deleted_at: string | null;
   attachment_path?: string | null; attachment_name?: string | null; attachment_type?: string | null; attachment_size?: number | null;
   attachment_kind?: "audio" | "image" | "video" | "file" | null; duration_ms?: number | null;
+  /** set when the sender spoke for a department (department desks) */
+  as_department_id?: string | null;
 };
+/** Department desks: the departments the viewer may speak for, every department's name, and each desk's two sides */
+export type DeskSetup = { speakFor: string[]; departments: { id: string; name: string }[]; desks: Record<string, { department_id: string; counterpart_department_id: string | null }> };
 /** Columns to load for a message, including any attachment */
-export const MSG_COLUMNS = "id,conversation_id,sender_id,body,created_at,edited_at,deleted_at,attachment_path,attachment_name,attachment_type,attachment_size,attachment_kind,duration_ms";
+export const MSG_COLUMNS = "id,conversation_id,sender_id,body,created_at,edited_at,deleted_at,attachment_path,attachment_name,attachment_type,attachment_size,attachment_kind,duration_ms,as_department_id";
 const MAX_FILE_MB = 25;
 const kindOf = (type: string): NonNullable<ChatMessage["attachment_kind"]> =>
   type.startsWith("image/") ? "image" : type.startsWith("audio/") ? "audio" : type.startsWith("video/") ? "video" : "file";
@@ -29,9 +33,9 @@ const clock = (ms: number) => { const t = Math.round(ms / 1000); return `${Math.
 export type CompanyBadge = { name: string; logo_url: string | null; brand_color: string; is_home: boolean };
 export type Person = { id: string; name: string; first_name: string; job_title: string | null; avatar_url: string | null; department: string | null };
 
-const KIND_ICON = { direct: MessageCircle, group: Users, department: Hash, project: FolderKanban, company: Building2 };
+const KIND_ICON = { direct: MessageCircle, group: Users, department: Hash, project: FolderKanban, company: Building2, desk: Landmark };
 const SECTIONS: { kind: Conversation["kind"]; label: string }[] = [
-  { kind: "company", label: "Company groups" }, { kind: "direct", label: "Direct messages" }, { kind: "group", label: "Groups" }, { kind: "department", label: "Department" }, { kind: "project", label: "Projects" },
+  { kind: "company", label: "Company groups" }, { kind: "desk", label: "Department desks" }, { kind: "direct", label: "Direct messages" }, { kind: "group", label: "Groups" }, { kind: "department", label: "Department" }, { kind: "project", label: "Projects" },
 ];
 const time = (d: string) => new Date(d).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
 const day = (d: string) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Lagos" });
@@ -52,7 +56,7 @@ function Avatar({ p, size = 8 }: { p?: Person; size?: number }) {
   return <span className={cn(cls, "grid shrink-0 place-items-center rounded-full bg-navy-100 font-semibold text-navy-800")}>{p ? p.name.split(" ").map((x) => x[0]).slice(0, 2).join("") : "?"}</span>;
 }
 
-export function ChatApp({ me, conversations, active, initialMessages, members, people, names = [], basePath = "/communication", canStart = true, title = "Communication", frameClassName, companyLogos = {} }: {
+export function ChatApp({ me, conversations, active, initialMessages, members, people, names = [], basePath = "/communication", canStart = true, title = "Communication", frameClassName, companyLogos = {}, desk }: {
   me: string; conversations: Conversation[]; active: Conversation | null; initialMessages: ChatMessage[]; members: string[]; people: Person[];
   /** extra people to show names for (e.g. Dechipher staff posting in a venture's company group); not offered in pickers */
   names?: Person[];
@@ -63,6 +67,8 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
   title?: string;
   /** company group conversation id -> its company, to show the company's logo */
   companyLogos?: Record<string, CompanyBadge>;
+  /** department desks (Dechipher staff only) */
+  desk?: DeskSetup;
   /** size and position of the chat frame; defaults to filling the OS content area */
   frameClassName?: string;
 }) {
@@ -73,7 +79,7 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
   const [text, setText] = useState("");
   const [filter, setFilter] = useState("");
   const [err, setErr] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<null | "dm" | "group" | "info">(null);
+  const [dialog, setDialog] = useState<null | "dm" | "group" | "info" | "desk">(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -82,6 +88,12 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
   const end = useRef<HTMLDivElement>(null);
   const activeId = active?.id ?? null;
   const byId = useMemo(() => new Map([...names, ...people].map((p) => [p.id, p])), [people, names]);
+  const deptName = useMemo(() => new Map((desk?.departments ?? []).map((d) => [d.id, d.name])), [desk]);
+  // In a desk, the departments of this desk the viewer may speak for; the first is the default "send as"
+  const deskSides = active?.kind === "desk" && desk?.desks[active.id] ? [desk.desks[active.id].department_id, desk.desks[active.id].counterpart_department_id].filter((d): d is string => !!d) : [];
+  const canSpeak = deskSides.filter((d) => desk?.speakFor.includes(d));
+  const [sendAs, setSendAs] = useState<string | null>(null);
+  useEffect(() => { setSendAs(canSpeak[0] ?? null); }, [activeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { setInbox(conversations); }, [conversations]);
   useEffect(() => { setMsgs(initialMessages); }, [initialMessages]);
@@ -146,7 +158,7 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
       setMsgs((cur) => cur.map((x) => (x.id === editing ? { ...x, body, edited_at: new Date().toISOString() } : x)));
       setEditing(null); setText(""); return;
     }
-    const { data, error } = await supabase.from("messages").insert({ conversation_id: activeId, body }).select(MSG_COLUMNS).single();
+    const { data, error } = await supabase.from("messages").insert({ conversation_id: activeId, body, as_department_id: sendAs && canSpeak.includes(sendAs) ? sendAs : null }).select(MSG_COLUMNS).single();
     setSending(false);
     if (error || !data) return setErr("Message not sent. Check your connection and try again.");
     setText("");
@@ -168,6 +180,7 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
     const { data, error } = await supabase.from("messages").insert({
       conversation_id: activeId, body: caption, attachment_path: path, attachment_name: name.slice(0, 255), attachment_type: type.slice(0, 120),
       attachment_size: file.size, attachment_kind: kindOf(type), duration_ms: durationMs ? Math.round(durationMs) : null,
+      as_department_id: sendAs && canSpeak.includes(sendAs) ? sendAs : null,
     }).select(MSG_COLUMNS).single();
     setSending(false);
     if (error || !data) { await supabase.storage.from("chat-files").remove([path]); return setErr("Not sent. Check your connection and try again."); }
@@ -224,6 +237,7 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
             {canStart && <>
             <Button size="sm" variant="accent" onClick={() => setDialog("dm")} aria-label="New message"><Plus /> New message</Button>
             <Button size="sm" variant="outline" onClick={() => setDialog("group")} aria-label="New group"><Users /> New group</Button>
+            {!!desk?.speakFor.length && <Button size="sm" variant="outline" className="col-span-2" onClick={() => setDialog("desk")} aria-label="Message as a department"><Landmark /> Message as a department</Button>}
             </>}
           </div>
         </div>
@@ -284,14 +298,17 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
               {msgs.map((m, i) => {
                 const prev = msgs[i - 1]; const mine = m.sender_id === me; const p = byId.get(m.sender_id ?? "");
                 const newDay = !prev || day(prev.created_at) !== day(m.created_at);
-                const grouped = !newDay && prev && prev.sender_id === m.sender_id && new Date(m.created_at).getTime() - new Date(prev.created_at).getTime() < 5 * 60000;
+                const grouped = !newDay && prev && prev.sender_id === m.sender_id && prev.as_department_id === m.as_department_id && new Date(m.created_at).getTime() - new Date(prev.created_at).getTime() < 5 * 60000;
+                const dept = m.as_department_id ? deptName.get(m.as_department_id) ?? "Department" : null;
                 return (
                   <div key={m.id}>
                     {newDay && <div className="my-3 text-center text-[11px] font-medium text-muted">{day(m.created_at)}</div>}
                     <div className={cn("group flex gap-2", mine && "flex-row-reverse", grouped ? "mt-0.5" : "mt-3")}>
                       <div className="w-8 shrink-0">{!grouped && !mine && <Avatar p={p} />}</div>
                       <div className={cn("flex max-w-[75%] flex-col", mine && "items-end")}>
-                        {!grouped && <div className={cn("mb-0.5 text-[11px] text-muted", mine && "text-right")}>{!mine && active.kind !== "direct" && <span className="mr-1.5 font-semibold text-ink-2">{p?.name ?? "Former member"}</span>}{time(m.created_at)}</div>}
+                        {!grouped && <div className={cn("mb-0.5 text-[11px] text-muted", mine && "text-right")}>
+                          {dept ? <span className="mr-1.5"><span className="font-semibold text-navy-800">{dept}</span>{!mine && <span> · {p?.name ?? "staff"}</span>}</span>
+                            : !mine && active.kind !== "direct" && <span className="mr-1.5 font-semibold text-ink-2">{p?.name ?? "Former member"}</span>}{time(m.created_at)}</div>}
                         <div className={cn("whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[13.5px] leading-[1.5]",
                           m.deleted_at ? "border border-dashed border-line bg-white italic text-muted" : mine ? "rounded-tr-sm bg-navy-800 text-white" : "rounded-tl-sm bg-surface text-ink")}>
                           {m.deleted_at ? "This message was deleted" : <>
@@ -314,6 +331,16 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
               <div ref={end} />
             </div>
             {err && <p className="mx-4 mb-2 rounded-md bg-brand-red/10 px-3 py-1.5 text-[12px] text-brand-red">{err}</p>}
+            {canSpeak.length > 0 && !editing && (
+              <div className="mx-4 mb-1 flex items-center gap-2 text-[12px] text-ink-2">
+                <span className="text-muted">Send as</span>
+                <select value={sendAs ?? ""} onChange={(e) => setSendAs(e.target.value || null)} aria-label="Send as"
+                  className="h-7 rounded-md border border-line bg-white px-2 text-[12px] font-medium text-navy-800">
+                  {canSpeak.map((d) => <option key={d} value={d}>{deptName.get(d) ?? "Department"}</option>)}
+                  <option value="">Myself</option>
+                </select>
+              </div>
+            )}
             {editing && <div className="mx-4 mb-1 flex items-center justify-between rounded-md bg-amber-50 px-3 py-1.5 text-[12px] text-amber-900">Editing your message<button type="button" onClick={() => { setEditing(null); setText(""); }} aria-label="Cancel edit"><X className="size-3.5" /></button></div>}
             {recording ? (
               <div className="flex items-center gap-3 border-t border-line p-3">
@@ -344,6 +371,11 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
         onPick={async (ids) => { const { data, error } = await supabase.rpc("open_direct", { p_other: ids[0] }); if (error) return error.message; setDialog(null); router.push(`/communication?c=${data}`); return null; }} single />}
       {dialog === "group" && <PeoplePicker title="New group" withName people={people.filter((p) => p.id !== me)} onClose={() => setDialog(null)}
         onPick={async (ids, name) => { const { data, error } = await supabase.rpc("create_group", { p_name: name ?? "", p_members: ids }); if (error) return error.message; setDialog(null); router.push(`/communication?c=${data}`); return null; }} />}
+      {dialog === "desk" && desk && <DeskPicker desk={desk} people={people.filter((p) => p.id !== me)} onClose={() => setDialog(null)}
+        onPick={async (from, to) => {
+          const { data, error } = await supabase.rpc("open_desk", { p_department: from, ...(to.kind === "person" ? { p_employee: to.id } : { p_other_department: to.id }) });
+          if (error) return error.message; setDialog(null); router.push(`${basePath}?c=${data}`); router.refresh(); return null;
+        }} />}
       {dialog === "info" && active && <GroupInfo conv={active} members={members} people={people} me={me} onClose={() => setDialog(null)} />}
     </div>
   );
@@ -371,6 +403,43 @@ function Attachment({ m, mine }: { m: ChatMessage; mine: boolean }) {
         <span className={cn("block text-[11px]", mine ? "text-navy-200" : "text-muted")}>{sizeLabel(m.attachment_size)}</span></span>
       <Download className="size-4 shrink-0" />
     </a>
+  );
+}
+
+/** Start a department desk: choose which department you speak for, then a person or another department. */
+function DeskPicker({ desk, people, onPick, onClose }: {
+  desk: DeskSetup; people: Person[]; onClose: () => void;
+  onPick: (from: string, to: { kind: "person" | "department"; id: string }) => Promise<string | null>;
+}) {
+  const mine = desk.departments.filter((d) => desk.speakFor.includes(d.id));
+  const [from, setFrom] = useState(mine[0]?.id ?? ""), [q, setQ] = useState(""), [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const go = (to: { kind: "person" | "department"; id: string }) => start(async () => setErr(await onPick(from, to)));
+  const match = (t: string) => t.toLowerCase().includes(q.toLowerCase());
+  return (
+    <Modal title="Message as a department" onClose={onClose}>
+      <div className="flex flex-col gap-2 border-b border-line p-3">
+        <label className="flex items-center gap-2 text-[12.5px] text-ink-2">From
+          <select value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From department" className="h-9 flex-1 rounded-md border border-line bg-white px-2 text-[13px] font-medium text-navy-800">
+            {mine.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        </label>
+        <p className="text-[11.5px] text-muted">The other side sees the department&apos;s name. Everyone in {desk.departments.find((d) => d.id === from)?.name ?? "the department"} shares the thread and can reply.</p>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people or departments" aria-label="Search" autoFocus className="h-9 rounded-md border border-line px-3 text-[13px] outline-none focus:border-navy-600" />
+      </div>
+      <ul className="flex-1 overflow-y-auto py-1">
+        {desk.departments.filter((d) => d.id !== from && match(d.name)).map((d) => (
+          <li key={d.id}><button type="button" disabled={pending} onClick={() => go({ kind: "department", id: d.id })} className="flex w-full items-center gap-2.5 px-4 py-2 text-left hover:bg-surface">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface text-navy-700"><Landmark className="size-4" /></span>
+            <span className="text-[13px] font-medium">{d.name}</span><span className="ml-auto text-[11px] text-muted">Department</span></button></li>
+        ))}
+        {people.filter((p) => match(`${p.name} ${p.job_title ?? ""}`)).map((p) => (
+          <li key={p.id}><button type="button" disabled={pending} onClick={() => go({ kind: "person", id: p.id })} className="flex w-full items-center gap-2.5 px-4 py-2 text-left hover:bg-surface">
+            <Avatar p={p} /><span className="min-w-0"><span className="block truncate text-[13px] font-medium">{p.name}</span><span className="block truncate text-[11px] text-muted">{p.job_title}</span></span></button></li>
+        ))}
+      </ul>
+      {err && <p className="border-t border-line px-4 py-2 text-[12px] text-brand-red">{err}</p>}
+    </Modal>
   );
 }
 
