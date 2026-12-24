@@ -3,7 +3,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Trophy, XCircle, ArrowRight, Trash2 } from "lucide-react";
 import { createLead, updateLead, moveLead, logActivity, deleteLead } from "@/lib/actions/bizdev";
-import { SOURCES, STAGES, OPEN_STAGES, ACTIVITY_KINDS, lagosToday, stageInfo } from "@/lib/bizdev";
+import { SOURCES, OPEN_STAGES, ACTIVITY_KINDS, lagosToday, stageInfo } from "@/lib/bizdev";
 import { ENGAGEMENT } from "@/lib/engagements";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -147,4 +147,4 @@ export function DeleteLead({ id }: { id: string }) {
   return <Button size="sm" variant="ghost" disabled={pending} onClick={() => confirm("Delete this lead and its history?") && start(async () => { const r = await deleteLead(id); if (!r.ok) alert(r.error); else router.push("/business-development"); })}><Trash2 /> Delete</Button>;
 }
 
-export const STAGE_TONES: Record<string, string> = Object.fromEntries(STAGES.map((s) => [s.key, s.key === "won" ? "green" : s.key === "lost" ? "neutral" : s.key === "negotiation" ? "orange" : "navy"]));
+export { STAGE_TONES } from "@/lib/bizdev";

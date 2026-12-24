@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { Bell, CheckCheck, ListChecks, FolderKanban, ShieldCheck, Megaphone, CalendarDays, Info, UserPlus, Sparkles } from "lucide-react";
+import { Bell, CheckCheck, Info } from "lucide-react";
 import { Menu, MenuTrigger, MenuContent } from "@/components/ui/dropdown";
 import { createClient } from "@/lib/supabase/client";
 import { markAllNotificationsRead, markNotificationRead } from "@/lib/actions/notifications";
@@ -9,10 +9,8 @@ import { ago } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Notification } from "@/lib/types";
 
-export const NOTIFICATION_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
-  task_assigned: ListChecks, project_added: FolderKanban, approval_requested: ShieldCheck, approval_decided: ShieldCheck,
-  announcement: Megaphone, meeting_invite: CalendarDays, onboarding_completed: UserPlus, brief_ready: Sparkles,
-};
+export { NOTIFICATION_ICON } from "@/lib/notification-icons";
+import { NOTIFICATION_ICON } from "@/lib/notification-icons";
 
 export function NotificationBell({ employeeId, initial, initialUnread }: { employeeId: string; initial: Notification[]; initialUnread: number }) {
   const [items, setItems] = useState(initial);

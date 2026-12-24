@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PageHeader, EmptyState, Tabs } from "@/components/ui/misc";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { NOTIFICATION_ICON } from "@/components/shell/notification-bell";
+import { NOTIFICATION_ICON } from "@/lib/notification-icons";
 import { MarkAllRead } from "@/components/shell/mark-all-read";
 import { AnnounceForm } from "@/components/admin/announce-form";
 import { ago, date, fullName } from "@/lib/format";

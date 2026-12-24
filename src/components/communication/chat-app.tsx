@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { CompanyLogo } from "@/components/companies/company-logo";
 import { cn } from "@/lib/utils";
 import { useOnline, lastSeenLabel } from "@/lib/presence";
+import { MSG_COLUMNS } from "@/lib/chat";
 
 export type Conversation = {
   id: string; kind: "direct" | "group" | "department" | "project" | "company" | "desk"; title: string | null; subtitle: string | null; other_id: string | null;
@@ -23,8 +24,7 @@ export type ChatMessage = {
 };
 /** Department desks: the departments the viewer may speak for, every department's name, and each desk's two sides */
 export type DeskSetup = { speakFor: string[]; departments: { id: string; name: string }[]; desks: Record<string, { department_id: string; counterpart_department_id: string | null }> };
-/** Columns to load for a message, including any attachment */
-export const MSG_COLUMNS = "id,conversation_id,sender_id,body,created_at,edited_at,deleted_at,attachment_path,attachment_name,attachment_type,attachment_size,attachment_kind,duration_ms,as_department_id";
+
 const MAX_FILE_MB = 25;
 const kindOf = (type: string): NonNullable<ChatMessage["attachment_kind"]> =>
   type.startsWith("image/") ? "image" : type.startsWith("audio/") ? "audio" : type.startsWith("video/") ? "video" : "file";

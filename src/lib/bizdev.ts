@@ -21,3 +21,6 @@ export type Source = keyof typeof SOURCES;
 export const ACTIVITY_KINDS = { note: "Note", call: "Call", meeting: "Meeting", email: "Email", whatsapp: "WhatsApp" } as const;
 
 export const lagosToday = () => new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+
+/** Badge colour for each stage */
+export const STAGE_TONES: Record<string, string> = Object.fromEntries(STAGES.map((s) => [s.key, s.key === "won" ? "green" : s.key === "lost" ? "neutral" : s.key === "negotiation" ? "orange" : "navy"]));

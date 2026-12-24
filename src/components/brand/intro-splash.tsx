@@ -8,7 +8,7 @@ const R = 46, CX = 50, CY = 56;
 const V = Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 3) * i - Math.PI / 2; return [CX + R * Math.cos(a), CY + R * Math.sin(a)] as const; });
 
 /** Inline, pre-paint: decide whether the intro should play this session. */
-export const introBootScript = `try{if(!sessionStorage.getItem("${KEY}")&&!matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.dataset.intro="playing"}}catch(e){}`;
+export { introBootScript } from "@/lib/intro";
 
 /**
  * Opening "decrypt" sequence shown before the login screen:

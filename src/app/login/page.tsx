@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { LogoMark } from "@/components/brand/logo";
 import { DecipherScene, DecodingWord, MethodSteps } from "@/components/brand/decipher-scene";
 import { LoginForm } from "./login-form";
-import { IntroSplash, introBootScript } from "@/components/brand/intro-splash";
+import { IntroSplash } from "@/components/brand/intro-splash";
+import { introBootScript } from "@/lib/intro";
 
 export const metadata: Metadata = { title: "Sign in" };
 

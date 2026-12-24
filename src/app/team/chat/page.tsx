@@ -1,6 +1,7 @@
 import { requireTeamSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { ChatApp, MSG_COLUMNS, type Conversation, type ChatMessage, type Person, type CompanyBadge } from "@/components/communication/chat-app";
+import { MSG_COLUMNS } from "@/lib/chat";
+import { ChatApp, type Conversation, type ChatMessage, type Person, type CompanyBadge } from "@/components/communication/chat-app";
 
 export const metadata = { title: "Group chat" };
 
