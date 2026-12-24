@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ListTree } from "lucide-react";
+import { ListTree, CheckCircle2 } from "lucide-react";
 import { Table, THead, TH, TR, TD } from "@/components/ui/table";
 import { StatusBadge, PriorityBadge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
@@ -7,16 +7,18 @@ import { ProjectLogo } from "@/components/projects/project-logo";
 import { date, fullName, isOverdue } from "@/lib/format";
 import { STATUS_COLUMNS, type PersonOpt, type TaskItem } from "./types";
 
-export function TaskTable({ tasks, people, hrefFor, showProject, milestones, departments }: {
+export function TaskTable({ tasks, people, hrefFor, showProject, milestones, departments, viewerId }: {
   tasks: TaskItem[]; people: PersonOpt[]; hrefFor: (t: TaskItem) => string; showProject?: boolean; milestones?: Map<string, string>;
   departments?: Map<string, string>;
+  /** shows a "Mark done" shortcut on the viewer's own unfinished tasks */
+  viewerId?: string;
 }) {
   const pm = new Map(people.map((p) => [p.id, p]));
   const order = Object.fromEntries(STATUS_COLUMNS.map((c, i) => [c.key, i]));
   const sorted = [...tasks].sort((a, b) => order[a.status] - order[b.status] || (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
   return (
     <Table>
-      <THead><tr><TH>Task</TH>{showProject && <TH>Project</TH>}{milestones && <TH>Milestone</TH>}{departments && <TH>From</TH>}<TH>Assignee</TH><TH>Status</TH><TH>Priority</TH><TH>Due</TH></tr></THead>
+      <THead><tr><TH>Task</TH>{showProject && <TH>Project</TH>}{milestones && <TH>Milestone</TH>}{departments && <TH>From</TH>}<TH>Assignee</TH><TH>Status</TH><TH>Priority</TH><TH>Due</TH>{viewerId && <TH />}</tr></THead>
       <tbody>
         {sorted.map((t) => {
           const a = t.assignee_id ? pm.get(t.assignee_id) : null;
@@ -36,6 +38,9 @@ export function TaskTable({ tasks, people, hrefFor, showProject, milestones, dep
               <TD><StatusBadge status={t.status} /></TD>
               <TD><PriorityBadge priority={t.priority} /></TD>
               <TD className={late ? "whitespace-nowrap font-medium text-brand-red" : "whitespace-nowrap text-ink-2"}>{date(t.due_date)}</TD>
+              {viewerId && <TD className="text-right">{t.assignee_id === viewerId && t.status !== "done" && t.status !== "review"
+                ? <Link href={`${hrefFor(t)}&report=1`} scroll={false} className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-line px-2 py-1 text-[12px] font-medium text-navy-700 hover:bg-navy-50"><CheckCircle2 className="size-3.5" /> Mark done</Link>
+                : t.status === "review" ? <span className="text-[11.5px] text-muted">Awaiting approval</span> : null}</TD>}
             </TR>
           );
         })}

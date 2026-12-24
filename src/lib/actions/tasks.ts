@@ -78,20 +78,25 @@ export async function deleteTask(id: string) {
 const filePath = (taskId: string) => z.string().min(20).max(400).refine((p) => p.startsWith(`${taskId}/`), "That file belongs to another task");
 
 /** A comment on the task, optionally with a file already uploaded to task-files/<task id>/... */
-export async function addTaskComment(taskId: string, body: string, file?: { path: string; name: string } | null) {
+export type TaskFile = { path: string; name: string; type: string; size: number };
+const filesOk = (taskId: string, files: TaskFile[]) =>
+  files.length <= 10 && files.every((f) => filePath(taskId).safeParse(f.path).success && typeof f.name === "string" && f.name.length <= 255);
+const clean = (files: TaskFile[]) => files.map((f) => ({ path: f.path, name: f.name.slice(0, 255), type: String(f.type || "").slice(0, 120), size: Number(f.size) || 0 }));
+
+/** A comment on the task, optionally with files (up to 10) already uploaded to task-files/<task id>/... */
+export async function addTaskComment(taskId: string, body: string, files: TaskFile[] = []) {
   const s = await requireSession();
   if (!z.string().uuid().safeParse(taskId).success) return { ok: false, error: "Invalid task" };
   const text = body.trim();
-  if (!text && !file) return { ok: false, error: "Write a comment or attach a file" };
+  if (!text && !files.length) return { ok: false, error: "Write a comment or attach a file" };
   if (text.length > 4000) return { ok: false, error: "Comments can be up to 4,000 characters" };
-  if (file && !filePath(taskId).safeParse(file.path).success) return { ok: false, error: "That file belongs to another task" };
+  if (!filesOk(taskId, files)) return { ok: false, error: "Those files can't be attached here" };
   const supabase = await createClient();
   const { error } = await supabase.from("task_updates").insert({
-    task_id: taskId, author_id: s.employee.id, kind: "comment", body: text || null,
-    file_path: file?.path ?? null, file_name: file?.name.slice(0, 255) ?? null,
+    task_id: taskId, author_id: s.employee.id, kind: "comment", body: text || null, attachments: clean(files),
   });
   if (error) {
-    if (file) await supabase.storage.from("task-files").remove([file.path]);
+    if (files.length) await supabase.storage.from("task-files").remove(files.map((f) => f.path));
     return { ok: false, error: dbError(error) };
   }
   revalidatePath("/", "layout");
@@ -99,18 +104,16 @@ export async function addTaskComment(taskId: string, body: string, file?: { path
 }
 
 /** The assignee reports the work done. Returns the new status: "review" when someone else must approve it. */
-export async function submitTask(taskId: string, note: string, file?: { path: string; name: string } | null) {
+export async function submitTask(taskId: string, note: string, files: TaskFile[] = []) {
   await requireSession();
   if (!z.string().uuid().safeParse(taskId).success) return { ok: false, error: "Invalid task" };
   if (note.trim().length < 2) return { ok: false, error: "Say what was done" };
-  if (file && !filePath(taskId).safeParse(file.path).success) return { ok: false, error: "That file belongs to another task" };
+  if (!filesOk(taskId, files)) return { ok: false, error: "Those files can't be attached here" };
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("submit_task", {
-    p_task: taskId, p_note: note.trim().slice(0, 4000), p_file_path: file?.path, p_file_name: file?.name.slice(0, 255),
-  });
+  const { data, error } = await supabase.rpc("submit_task", { p_task: taskId, p_note: note.trim().slice(0, 4000), p_files: clean(files) });
   if (error) {
-    if (file) await supabase.storage.from("task-files").remove([file.path]);
-    return { ok: false, error: dbError(error) };
+    if (files.length) await supabase.storage.from("task-files").remove(files.map((f) => f.path));
+    return { ok: false, error: /raise|exception|already|Say what/i.test(error.message) ? error.message : dbError(error) };
   }
   revalidatePath("/", "layout");
   return { ok: true, status: data as string };

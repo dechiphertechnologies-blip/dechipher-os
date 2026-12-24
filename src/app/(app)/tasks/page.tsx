@@ -80,7 +80,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           ) : tasks.length === 0 ? (
             <EmptyState icon={<ListChecks />} title={filter === "overdue" ? "Nothing overdue" : filter === "review" ? "Nothing waiting for approval" : "No tasks here"} description="Create a task, or switch to “All visible”." />
           ) : (
-            <TaskTable tasks={tasks} people={people ?? []} hrefFor={hrefFor} showProject departments={new Map((departments ?? []).map((d) => [d.id, d.name]))} />
+            <TaskTable tasks={tasks} people={people ?? []} hrefFor={hrefFor} showProject departments={new Map((departments ?? []).map((d) => [d.id, d.name]))} viewerId={me} />
           )}
         </Card>
       )}

@@ -15,5 +15,7 @@ export const STATUS_COLUMNS: { key: TaskItem["status"]; label: string; accent: s
 export type DepartmentOpt = { id: string; name: string };
 export type TaskUpdate = {
   id: string; kind: "comment" | "submitted" | "approved" | "returned"; body: string | null; file_name: string | null; has_file: boolean;
+  /** files on a report or comment (screenshots, photos, documents), opened by index */
+  files: { name: string; type: string; size: number }[];
   created_at: string; created_ago: string; author: PersonOpt | null;
 };

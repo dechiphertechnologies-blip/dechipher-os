@@ -609,14 +609,14 @@ isOneToOne: false
                   ]
                 },"employees": {
                   Row: {
-                    "avatar_url": string | null,"bio": string | null,"company_id": string,"created_at": string,"department_id": string | null,"email": string | null,"employee_no": string,"employment_status": Database["public"]['Enums']["employment_status"],"employment_type": Database["public"]['Enums']["employment_type"],"exit_date": string | null,"first_name": string,"hire_date": string,"id": string,"is_demo": boolean,"job_title": string,"last_name": string,"manager_id": string | null,"phone": string | null,"role_id": string,"updated_at": string,"user_id": string | null
+                    "avatar_url": string | null,"bio": string | null,"company_id": string,"created_at": string,"department_id": string | null,"email": string | null,"employee_no": string,"employment_status": Database["public"]['Enums']["employment_status"],"employment_type": Database["public"]['Enums']["employment_type"],"exit_date": string | null,"first_name": string,"hire_date": string,"id": string,"is_demo": boolean,"job_title": string,"last_name": string,"manager_id": string | null,"phone": string | null,"role_id": string,"updated_at": string,"user_id": string | null,"last_seen_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"bio"?: string | null,"company_id"?: string,"created_at"?: string,"department_id"?: string | null,"email"?: string | null,"employee_no"?: string,"employment_status"?: Database["public"]['Enums']["employment_status"],"employment_type"?: Database["public"]['Enums']["employment_type"],"exit_date"?: string | null,"first_name": string,"hire_date"?: string,"id"?: string,"is_demo"?: boolean,"job_title"?: string,"last_name": string,"manager_id"?: string | null,"phone"?: string | null,"role_id": string,"updated_at"?: string,"user_id"?: string | null
+                    "avatar_url"?: string | null,"bio"?: string | null,"company_id"?: string,"created_at"?: string,"department_id"?: string | null,"email"?: string | null,"employee_no"?: string,"employment_status"?: Database["public"]['Enums']["employment_status"],"employment_type"?: Database["public"]['Enums']["employment_type"],"exit_date"?: string | null,"first_name": string,"hire_date"?: string,"id"?: string,"is_demo"?: boolean,"job_title"?: string,"last_name": string,"manager_id"?: string | null,"phone"?: string | null,"role_id": string,"updated_at"?: string,"user_id"?: string | null,"last_seen_at"?: string | null
                   }
                   Update: {
-                    "avatar_url"?: string | null,"bio"?: string | null,"company_id"?: string,"created_at"?: string,"department_id"?: string | null,"email"?: string | null,"employee_no"?: string,"employment_status"?: Database["public"]['Enums']["employment_status"],"employment_type"?: Database["public"]['Enums']["employment_type"],"exit_date"?: string | null,"first_name"?: string,"hire_date"?: string,"id"?: string,"is_demo"?: boolean,"job_title"?: string,"last_name"?: string,"manager_id"?: string | null,"phone"?: string | null,"role_id"?: string,"updated_at"?: string,"user_id"?: string | null
+                    "avatar_url"?: string | null,"bio"?: string | null,"company_id"?: string,"created_at"?: string,"department_id"?: string | null,"email"?: string | null,"employee_no"?: string,"employment_status"?: Database["public"]['Enums']["employment_status"],"employment_type"?: Database["public"]['Enums']["employment_type"],"exit_date"?: string | null,"first_name"?: string,"hire_date"?: string,"id"?: string,"is_demo"?: boolean,"job_title"?: string,"last_name"?: string,"manager_id"?: string | null,"phone"?: string | null,"role_id"?: string,"updated_at"?: string,"user_id"?: string | null,"last_seen_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -1985,14 +1985,14 @@ isOneToOne: true
                   ]
                 },"task_updates": {
                   Row: {
-                    "author_id": string | null,"body": string | null,"created_at": string,"file_name": string | null,"file_path": string | null,"id": string,"kind": string,"task_id": string
+                    "author_id": string | null,"body": string | null,"created_at": string,"file_name": string | null,"file_path": string | null,"id": string,"kind": string,"task_id": string,"attachments": Json
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string | null,"body"?: string | null,"created_at"?: string,"file_name"?: string | null,"file_path"?: string | null,"id"?: string,"kind"?: string,"task_id": string
+                    "author_id"?: string | null,"body"?: string | null,"created_at"?: string,"file_name"?: string | null,"file_path"?: string | null,"id"?: string,"kind"?: string,"task_id": string,"attachments"?: Json
                   }
                   Update: {
-                    "author_id"?: string | null,"body"?: string | null,"created_at"?: string,"file_name"?: string | null,"file_path"?: string | null,"id"?: string,"kind"?: string,"task_id"?: string
+                    "author_id"?: string | null,"body"?: string | null,"created_at"?: string,"file_name"?: string | null,"file_path"?: string | null,"id"?: string,"kind"?: string,"task_id"?: string,"attachments"?: Json
                   }
                   Relationships: [
                     {
@@ -2490,7 +2490,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "submit_task":
-{ Args: { "p_file_name"?: string,"p_file_path"?: string,"p_note": string,"p_task": string }; Returns: string
+{ Args: { "p_note": string,"p_task": string,"p_files"?: Json }; Returns: string
                            },
 "review_task":
 { Args: { "p_approve": boolean,"p_note"?: string,"p_task": string }; Returns: undefined
@@ -2527,6 +2527,9 @@ isOneToOne: false
                            },
 "my_desk_departments":
 { Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"touch_presence":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "company_overview":
 { Args: Record<PropertyKey, never>; Returns: Json

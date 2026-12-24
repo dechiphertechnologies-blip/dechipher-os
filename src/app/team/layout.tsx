@@ -6,6 +6,7 @@ import { signOut } from "@/lib/actions/auth";
 import { CompanyLogo } from "@/components/companies/company-logo";
 import { accentOnWhite, FONT_CSS } from "@/lib/companies";
 import { TeamNav } from "./team-nav";
+import { PresenceTracker } from "@/components/shell/presence-tracker";
 
 export async function generateMetadata() {
   const s = await requireTeamSession();
@@ -60,6 +61,7 @@ export default async function TeamLayout({ children }: { children: React.ReactNo
         </div>
         <TeamNav />
       </header>
+      <PresenceTracker me={e.id} />
       <main className="mx-auto max-w-5xl px-4 py-7 sm:px-6">{children}</main>
       <footer className="mx-auto max-w-5xl px-4 pb-10 text-[11.5px] text-muted sm:px-6">
         {c.legal_name || c.name}{c.tagline ? ` · ${c.tagline}` : ""} · HR services by Dechipher Technologies

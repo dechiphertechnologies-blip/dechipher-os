@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Building2, Hash, Users, MessageCircle, FolderKanban, Landmark, Paperclip, Mic, Square, FileText, Download, Loader2, Plus, Search, Send, Pencil, Trash2, UserPlus, LogOut, X } from "lucide-react";
+import { ArrowLeft, Building2, Hash, Users, MessageCircle, FolderKanban, Landmark, Paperclip, Mic, Square, FileText, Download, Loader2, Check, CheckCheck, Plus, Search, Send, Pencil, Trash2, UserPlus, LogOut, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { CompanyLogo } from "@/components/companies/company-logo";
 import { cn } from "@/lib/utils";
+import { useOnline, lastSeenLabel } from "@/lib/presence";
 
 export type Conversation = {
   id: string; kind: "direct" | "group" | "department" | "project" | "company" | "desk"; title: string | null; subtitle: string | null; other_id: string | null;
@@ -31,7 +32,7 @@ const safeName = (n: string) => n.normalize("NFKD").replace(/[^\w.\- ]+/g, "").r
 const sizeLabel = (b?: number | null) => !b ? "" : b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`;
 const clock = (ms: number) => { const t = Math.round(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 export type CompanyBadge = { name: string; logo_url: string | null; brand_color: string; is_home: boolean };
-export type Person = { id: string; name: string; first_name: string; job_title: string | null; avatar_url: string | null; department: string | null };
+export type Person = { id: string; name: string; first_name: string; job_title: string | null; avatar_url: string | null; department: string | null; last_seen_at?: string | null };
 
 const KIND_ICON = { direct: MessageCircle, group: Users, department: Hash, project: FolderKanban, company: Building2, desk: Landmark };
 const SECTIONS: { kind: Conversation["kind"]; label: string }[] = [
@@ -50,13 +51,26 @@ function Linkified({ text }: { text: string }) {
     ? <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="break-all underline underline-offset-2">{part}</a> : <span key={i}>{part}</span>)}</>;
 }
 
-function Avatar({ p, size = 8 }: { p?: Person; size?: number }) {
+function Avatar({ p, size = 8, online }: { p?: Person; size?: number; online?: boolean }) {
   const cls = size === 8 ? "size-8 text-[11px]" : "size-9 text-[12px]";
-  if (p?.avatar_url) return <img src={p.avatar_url} alt="" className={cn(cls, "shrink-0 rounded-full object-cover")} />;
-  return <span className={cn(cls, "grid shrink-0 place-items-center rounded-full bg-navy-100 font-semibold text-navy-800")}>{p ? p.name.split(" ").map((x) => x[0]).slice(0, 2).join("") : "?"}</span>;
+  const face = p?.avatar_url ? <img src={p.avatar_url} alt="" className={cn(cls, "shrink-0 rounded-full object-cover")} />
+    : <span className={cn(cls, "grid shrink-0 place-items-center rounded-full bg-navy-100 font-semibold text-navy-800")}>{p ? p.name.split(" ").map((x) => x[0]).slice(0, 2).join("") : "?"}</span>;
+  if (online === undefined) return face;
+  return (
+    <span className="relative shrink-0">{face}
+      {online && <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-white bg-emerald-500" aria-label="Online" />}
+    </span>
+  );
 }
 
-export function ChatApp({ me, conversations, active, initialMessages, members, people, names = [], basePath = "/communication", canStart = true, title = "Communication", frameClassName, companyLogos = {}, desk }: {
+/** Sent, delivered (their app was open since) and seen (they opened the conversation since) */
+function Ticks({ state, mine }: { state: "sent" | "delivered" | "seen"; mine: boolean }) {
+  const label = state === "seen" ? "Seen" : state === "delivered" ? "Delivered" : "Sent";
+  const Icon = state === "sent" ? Check : CheckCheck;
+  return <Icon aria-label={label} className={cn("ml-1 inline size-3.5 align-[-2px]", state === "seen" ? "text-sky-400" : mine ? "text-navy-200" : "text-muted")} />;
+}
+
+export function ChatApp({ me, conversations, active, initialMessages, members, people, names = [], basePath = "/communication", canStart = true, title = "Communication", frameClassName, companyLogos = {}, desk, reads: initialReads = {} }: {
   me: string; conversations: Conversation[]; active: Conversation | null; initialMessages: ChatMessage[]; members: string[]; people: Person[];
   /** extra people to show names for (e.g. Dechipher staff posting in a venture's company group); not offered in pickers */
   names?: Person[];
@@ -69,6 +83,8 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
   companyLogos?: Record<string, CompanyBadge>;
   /** department desks (Dechipher staff only) */
   desk?: DeskSetup;
+  /** when each member last read the open conversation (employee id -> time), for read receipts */
+  reads?: Record<string, string>;
   /** size and position of the chat frame; defaults to filling the OS content area */
   frameClassName?: string;
 }) {
@@ -88,6 +104,9 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
   const end = useRef<HTMLDivElement>(null);
   const activeId = active?.id ?? null;
   const byId = useMemo(() => new Map([...names, ...people].map((p) => [p.id, p])), [people, names]);
+  const online = useOnline();
+  const [reads, setReads] = useState(initialReads);
+  useEffect(() => { setReads(initialReads); }, [initialReads]);
   const deptName = useMemo(() => new Map((desk?.departments ?? []).map((d) => [d.id, d.name])), [desk]);
   // In a desk, the departments of this desk the viewer may speak for; the first is the default "send as"
   const deskSides = active?.kind === "desk" && desk?.desks[active.id] ? [desk.desks[active.id].department_id, desk.desks[active.id].counterpart_department_id].filter((d): d is string => !!d) : [];
@@ -132,11 +151,17 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
           const m = payload.new as ChatMessage;
           setMsgs((cur) => cur.map((x) => (x.id === m.id ? m : x)));
         })
+        // Read receipts: someone opened the conversation
+        .on("postgres_changes", { event: "*", schema: "public", table: "conversation_members" }, (payload) => {
+          const r = payload.new as { conversation_id?: string; employee_id?: string; last_read_at?: string };
+          if (r.conversation_id && r.conversation_id === live.current.activeId && r.employee_id && r.last_read_at)
+            setReads((cur) => ({ ...cur, [r.employee_id!]: r.last_read_at! }));
+        })
         .subscribe(async (status) => {
           // On (re)connect, pick up anything sent while we weren't listening
           const open = live.current.activeId;
           if (status !== "SUBSCRIBED" || !open) return;
-          let q = supabase.from("messages").select("id,conversation_id,sender_id,body,created_at,edited_at,deleted_at").eq("conversation_id", open).order("created_at").limit(100);
+          let q = supabase.from("messages").select(MSG_COLUMNS).eq("conversation_id", open).order("created_at").limit(100);
           if (lastSeen.current) q = q.gt("created_at", lastSeen.current);
           const { data: missed } = await q;
           if (missed?.length) setMsgs((cur) => [...cur, ...(missed as ChatMessage[]).filter((m) => !cur.some((x) => x.id === m.id))]);
@@ -256,7 +281,7 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
                   return (
                     <Link key={c.id} href={`${basePath}?c=${c.id}`} scroll={false}
                       className={cn("mx-2 flex items-center gap-2.5 rounded-md px-2 py-2", c.id === activeId ? "bg-navy-50" : "hover:bg-surface")}>
-                      {c.kind === "direct" ? <Avatar p={other} /> : c.kind === "company" && companyLogos[c.id] ? <CompanyLogo company={companyLogos[c.id]} size="sm" className="size-8 border border-line" /> : <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface text-navy-700"><I className="size-4" /></span>}
+                      {c.kind === "direct" ? <Avatar p={other} online={!!c.other_id && online.has(c.other_id)} /> : c.kind === "company" && companyLogos[c.id] ? <CompanyLogo company={companyLogos[c.id]} size="sm" className="size-8 border border-line" /> : <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface text-navy-700"><I className="size-4" /></span>}
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline justify-between gap-2">
                           <span className={cn("truncate text-[13px]", c.unread ? "font-semibold text-navy-900" : "font-medium text-ink")}>{c.title ?? "Conversation"}</span>
@@ -288,14 +313,28 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
           <>
             <header className="flex items-center gap-3 border-b border-line px-4 py-3">
               <Link href={basePath} className="rounded-md p-1 text-muted hover:bg-surface md:hidden" aria-label="Back to conversations"><ArrowLeft className="size-5" /></Link>
-              {active.kind === "direct" ? <Avatar p={byId.get(active.other_id ?? "")} size={9} /> : active.kind === "company" && companyLogos[active.id] ? <CompanyLogo company={companyLogos[active.id]} size="md" className="border border-line" /> : <span className="grid size-9 place-items-center rounded-md bg-surface text-navy-700"><Icon className="size-[18px]" /></span>}
+              {active.kind === "direct" ? <Avatar p={byId.get(active.other_id ?? "")} size={9} online={!!active.other_id && online.has(active.other_id)} /> : active.kind === "company" && companyLogos[active.id] ? <CompanyLogo company={companyLogos[active.id]} size="md" className="border border-line" /> : <span className="grid size-9 place-items-center rounded-md bg-surface text-navy-700"><Icon className="size-[18px]" /></span>}
               <div className="min-w-0 flex-1"><div className="truncate font-semibold text-navy-900">{active.title}</div>
-                <div className="truncate text-[12px] text-muted">{active.kind === "group" ? `${members.length} members` : active.kind === "company" ? `${active.member_count ?? 0} people · Company group` : active.subtitle}</div></div>
+                <div className="truncate text-[12px] text-muted">{active.kind === "direct" && active.other_id
+                  ? (online.has(active.other_id) ? <span className="font-medium text-emerald-600">Online</span> : lastSeenLabel(byId.get(active.other_id)?.last_seen_at))
+                  : active.kind === "group" ? `${members.length} members` : active.kind === "company" ? `${active.member_count ?? 0} people · Company group` : active.subtitle}</div></div>
               {active.kind === "group" && <Button size="sm" variant="ghost" onClick={() => setDialog("info")}><Users /> Members</Button>}
             </header>
             <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
               {!msgs.length && <p className="py-10 text-center text-[13px] text-muted">No messages yet. Say hello.</p>}
-              {msgs.map((m, i) => {
+              {(() => {
+                // Receipts: in a direct chat, ticks on each of my messages; elsewhere, "Seen by" under my latest message
+                const other = active.kind === "direct" ? active.other_id : null;
+                const otherSeen = other ? byId.get(other)?.last_seen_at ?? null : null;
+                const tickFor = (m: ChatMessage): "sent" | "delivered" | "seen" => {
+                  if (!other) return "sent";
+                  if (reads[other] && reads[other] >= m.created_at) return "seen";
+                  if (online.has(other) || (otherSeen && otherSeen >= m.created_at)) return "delivered";
+                  return "sent";
+                };
+                const lastMine = [...msgs].reverse().find((m) => m.sender_id === me && !m.deleted_at);
+                const seenBy = !other && lastMine ? Object.entries(reads).filter(([id, at]) => id !== me && at >= lastMine.created_at).map(([id]) => byId.get(id)?.first_name).filter(Boolean) as string[] : [];
+                return msgs.map((m, i) => {
                 const prev = msgs[i - 1]; const mine = m.sender_id === me; const p = byId.get(m.sender_id ?? "");
                 const newDay = !prev || day(prev.created_at) !== day(m.created_at);
                 const grouped = !newDay && prev && prev.sender_id === m.sender_id && prev.as_department_id === m.as_department_id && new Date(m.created_at).getTime() - new Date(prev.created_at).getTime() < 5 * 60000;
@@ -316,7 +355,11 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
                             {m.body.trim() && <span className={m.attachment_path ? "mt-1.5 block" : undefined}><Linkified text={m.body} /></span>}
                           </>}
                           {m.edited_at && !m.deleted_at && <span className={cn("ml-1.5 text-[10.5px]", mine ? "text-navy-200" : "text-muted")}>(edited)</span>}
+                          {mine && !m.deleted_at && other && <Ticks state={tickFor(m)} mine />}
                         </div>
+                        {lastMine?.id === m.id && seenBy.length > 0 && (
+                          <div className="mt-0.5 text-[10.5px] text-muted">Seen by {seenBy.length > 3 ? `${seenBy.slice(0, 3).join(", ")} and ${seenBy.length - 3} more` : seenBy.join(", ")}</div>
+                        )}
                       </div>
                       {mine && !m.deleted_at && (
                         <div className="flex items-center gap-0.5 self-center opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
@@ -327,7 +370,8 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
                     </div>
                   </div>
                 );
-              })}
+                });
+              })()}
               <div ref={end} />
             </div>
             {err && <p className="mx-4 mb-2 rounded-md bg-brand-red/10 px-3 py-1.5 text-[12px] text-brand-red">{err}</p>}

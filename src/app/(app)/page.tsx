@@ -176,8 +176,8 @@ export default async function Overview() {
                   const late = !!t.due_date && t.due_date < today;
                   const isNew = fresh.includes(t);
                   return (
-                    <li key={t.id}>
-                      <Link href={taskHref(t)} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 hover:bg-navy-50/40">
+                    <li key={t.id} className="flex items-center hover:bg-navy-50/40">
+                      <Link href={taskHref(t)} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
                         {late ? <AlertTriangle className="size-4 shrink-0 text-brand-red" /> : isNew ? <Sparkles className="size-4 shrink-0 text-brand-orange" /> : <span className="size-4 shrink-0 rounded-full border-2 border-line-strong" />}
                         <div className="min-w-0 flex-1">
                           <div className="truncate font-medium">{t.title}</div>
@@ -187,6 +187,9 @@ export default async function Overview() {
                         <PriorityBadge priority={t.priority} />
                         <span className={cn("w-20 text-right text-[12px]", late ? "font-medium text-brand-red" : "text-muted")}>{t.due_date ? date(t.due_date, "d MMM") : "No date"}</span>
                       </Link>
+                      {t.status !== "review" && (
+                        <Link href={`${taskHref(t)}&report=1`} className="mr-3 shrink-0 rounded-md border border-line px-2 py-1 text-[11.5px] font-medium text-navy-700 hover:bg-navy-50" aria-label={`Mark ${t.title} done`}>Done</Link>
+                      )}
                     </li>
                   );
                 })}

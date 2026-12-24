@@ -31,12 +31,13 @@ export async function loadTaskDetail(id: string): Promise<TaskDetailData | null>
   if (!t) return null;
   const [{ data: subtasks }, { data: updates }, { data: rights }] = await Promise.all([
     supabase.from("tasks").select("id,title,status,assignee_id").eq("parent_id", id).order("created_at"),
-    supabase.from("task_updates").select("id,kind,body,file_name,file_path,created_at,author:employees!task_updates_author_id_fkey(id,first_name,last_name)").eq("task_id", id).order("created_at"),
+    supabase.from("task_updates").select("id,kind,body,file_name,file_path,attachments,created_at,author:employees!task_updates_author_id_fkey(id,first_name,last_name)").eq("task_id", id).order("created_at"),
     supabase.rpc("can_approve_task", { p_task: id }),
   ]);
   const row = t as unknown as TaskDetailData;
-  const activity: TaskUpdate[] = (updates ?? []).map(({ file_path, ...u }) => ({
-    ...(u as unknown as Omit<TaskUpdate, "has_file" | "created_ago">), has_file: !!file_path, created_ago: ago(u.created_at),
+  const activity: TaskUpdate[] = (updates ?? []).map(({ file_path, attachments, ...u }) => ({
+    ...(u as unknown as Omit<TaskUpdate, "has_file" | "created_ago" | "files">), has_file: !!file_path, created_ago: ago(u.created_at),
+    files: ((Array.isArray(attachments) ? attachments : []) as { name?: string; type?: string; size?: number }[]).map((f) => ({ name: f.name ?? "file", type: f.type ?? "", size: f.size ?? 0 })),
   }));
   return {
     ...row, created_ago: ago(row.created_at), updated_ago: ago(row.updated_at),

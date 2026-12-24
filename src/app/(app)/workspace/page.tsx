@@ -65,8 +65,8 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
                 {open.slice(0, 10).map((t) => {
                   const late = isOverdue(t.due_date);
                   return (
-                    <li key={t.id}>
-                      <Link href={t.project_id ? `/projects/${t.project_id}?task=${t.id}` : `/tasks?task=${t.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 hover:bg-navy-50/40">
+                    <li key={t.id} className="flex items-center hover:bg-navy-50/40">
+                      <Link href={t.project_id ? `/projects/${t.project_id}?task=${t.id}` : `/tasks?task=${t.id}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
                         {late ? <AlertTriangle className="size-4 shrink-0 text-brand-red" /> : <span className="size-4 shrink-0 rounded-full border-2 border-line-strong" />}
                         <div className="min-w-0 flex-1">
                           <div className="truncate font-medium">{t.title}</div>
@@ -76,6 +76,9 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
                         <PriorityBadge priority={t.priority} />
                         <span className={late ? "w-20 text-right text-[12px] font-medium text-brand-red" : "w-20 text-right text-[12px] text-muted"}>{date(t.due_date, "d MMM")}</span>
                       </Link>
+                      {t.status !== "review" && (
+                        <Link href={`${t.project_id ? `/projects/${t.project_id}?task=${t.id}` : `/tasks?task=${t.id}`}&report=1`} className="mr-3 shrink-0 rounded-md border border-line px-2 py-1 text-[11.5px] font-medium text-navy-700 hover:bg-navy-50" aria-label={`Mark ${t.title} done`}>Done</Link>
+                      )}
                     </li>
                   );
                 })}

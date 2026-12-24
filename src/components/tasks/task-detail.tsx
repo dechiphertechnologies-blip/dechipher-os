@@ -12,7 +12,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { date, fullName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { STATUS_COLUMNS, type DepartmentOpt, type PersonOpt, type TaskItem, type TaskUpdate } from "./types";
-import { TaskActivity } from "./task-activity";
+import { TaskActivity, TaskReport } from "./task-activity";
 
 export type TaskDetailData = TaskItem & {
   created_at: string; updated_at: string; completed_at: string | null; created_ago: string; updated_ago: string;
@@ -78,6 +78,7 @@ export function TaskDetail({ task, people, milestones, canDelete, departments, v
       <DialogContent title={task.project ? task.project.name : "Personal task"} description={`Created ${task.created_ago}${task.reporter ? ` by ${fullName(task.reporter)}` : ""}`} wide>
         <div className="grid gap-5 md:grid-cols-[1fr_220px]">
           <div className="flex min-w-0 flex-col gap-4">
+            <TaskReport task={task} viewerId={viewerId} />
             <Input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() !== task.title && title.trim().length >= 2 && save({ title: title.trim() })}
               className="h-10 border-transparent px-1.5 font-display text-[16px] font-semibold shadow-none hover:border-line focus:border-navy-500" aria-label="Task title" />
             <Field label="Description">
