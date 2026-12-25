@@ -3,13 +3,18 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
-const SECRET = Deno.env.get("PUSH_WEBHOOK_SECRET") ?? "";
-webpush.setVapidDetails(
-  Deno.env.get("VAPID_SUBJECT") ?? "mailto:dechiphertechnologies@gmail.com",
-  Deno.env.get("VAPID_PUBLIC_KEY") ?? "",
-  Deno.env.get("VAPID_PRIVATE_KEY") ?? "",
-);
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const SUBJECT = Deno.env.get("VAPID_SUBJECT") ?? "mailto:dechiphertechnologies@gmail.com";
+
+// The keys and shared secret live in the database's Vault (see push_keys()); read once per warm instance
+let keys: { public_key: string | null; private_key: string | null; webhook_secret: string | null } | null = null;
+async function loadKeys() {
+  if (keys?.webhook_secret && keys.public_key) return keys;
+  const { data } = await db.rpc("push_keys");
+  keys = (Array.isArray(data) ? data[0] : data) ?? null;
+  if (keys?.public_key && keys.private_key) webpush.setVapidDetails(SUBJECT, keys.public_key, keys.private_key);
+  return keys;
+}
 
 function safeEqual(a: string, b: string) {
   if (!a || a.length !== b.length) return false;
@@ -18,7 +23,9 @@ function safeEqual(a: string, b: string) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method !== "POST" || !safeEqual(req.headers.get("x-push-secret") ?? "", SECRET)) return new Response("Forbidden", { status: 403 });
+  const k = await loadKeys();
+  if (req.method !== "POST" || !safeEqual(req.headers.get("x-push-secret") ?? "", k?.webhook_secret ?? "")) return new Response("Forbidden", { status: 403 });
+  if (!k?.public_key || !k.private_key) return Response.json({ sent: 0, reason: "no keys yet" });
   let id: string | undefined;
   try { id = (await req.json())?.notification_id; } catch { /* bad body */ }
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return new Response("Bad request", { status: 400 });

@@ -1,10 +1,12 @@
 -- Phone / browser push notifications.
 -- Each device that turns notifications on stores a Web Push subscription here. Whenever an in-app
 -- notification is created, the database asks the "send-push" Edge Function to deliver it to that
--- person's devices. The function's address and shared secret live in Vault (set once per project):
---   select vault.create_secret('https://<ref>.supabase.co/functions/v1/send-push', 'push_function_url');
---   select vault.create_secret('<random secret>', 'push_webhook_secret');
--- Until both exist, notifications simply stay in-app.
+-- person's devices. Everything secret lives in Vault and is made by the system itself, never typed in:
+--   push_webhook_secret  created below (random), shared by the trigger and the Edge Function
+--   vapid_public_key / vapid_private_key  created by the app the first time someone turns notifications on
+--   push_function_url    set once per project:
+--     select vault.create_secret('https://<ref>.supabase.co/functions/v1/send-push', 'push_function_url');
+-- Until the address exists, notifications simply stay in-app.
 create extension if not exists pg_net with schema extensions;
 
 create table public.push_subscriptions (
@@ -44,3 +46,33 @@ exception when others then
 end $$;
 revoke execute on function public.notifications_push() from public, anon, authenticated;
 create trigger notifications_push after insert on public.notifications for each row execute function public.notifications_push();
+
+do $$ begin
+  if not exists (select 1 from vault.secrets where name = 'push_webhook_secret') then
+    perform vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'push_webhook_secret');
+  end if;
+end $$;
+
+-- For the Edge Function and the app's server (service role only): the push keys and shared secret
+create or replace function public.push_keys() returns table (public_key text, private_key text, webhook_secret text)
+language sql stable security definer set search_path = public as $$
+  select (select decrypted_secret from vault.decrypted_secrets where name = 'vapid_public_key'),
+         (select decrypted_secret from vault.decrypted_secrets where name = 'vapid_private_key'),
+         (select decrypted_secret from vault.decrypted_secrets where name = 'push_webhook_secret')
+$$;
+
+-- Stores a freshly made key pair unless one exists already; returns the public key in use
+create or replace function public.push_set_vapid(p_public text, p_private text) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('push_set_vapid'));
+  if not exists (select 1 from vault.secrets where name = 'vapid_public_key') then
+    if p_public !~ '^[A-Za-z0-9_-]{87}$' or p_private !~ '^[A-Za-z0-9_-]{43}$' then raise exception 'Invalid key pair'; end if;
+    perform vault.create_secret(p_private, 'vapid_private_key');
+    perform vault.create_secret(p_public, 'vapid_public_key');
+  end if;
+  return (select decrypted_secret from vault.decrypted_secrets where name = 'vapid_public_key');
+end $$;
+
+revoke execute on function public.push_keys(), public.push_set_vapid(text, text) from public, anon, authenticated;
+grant execute on function public.push_keys(), public.push_set_vapid(text, text) to service_role;

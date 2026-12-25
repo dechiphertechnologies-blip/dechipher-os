@@ -1,10 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { BellRing, BellOff, Smartphone } from "lucide-react";
-import { savePushSubscription, removePushSubscription, sendTestPush } from "@/lib/actions/push";
+import { savePushSubscription, removePushSubscription, sendTestPush, vapidPublicKey } from "@/lib/actions/push";
 import { Button } from "@/components/ui/button";
 
-const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 type State = "loading" | "unsupported" | "ios-install" | "blocked" | "off" | "on";
 
 function keyBytes(b64: string) {
@@ -45,11 +44,12 @@ export function PushSetup() {
   async function turnOn() {
     setBusy(true); setMsg(null);
     try {
-      if (!KEY) throw new Error("Notifications aren't set up on the server yet.");
       const perm = await Notification.requestPermission();
       if (perm !== "granted") { setState(perm === "denied" ? "blocked" : "off"); return; }
+      const key = await vapidPublicKey();
+      if (!key) throw new Error("Notifications aren't set up on the server yet.");
       const reg = await registration(); await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(KEY) });
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
       const r = await savePushSubscription(sub.toJSON(), deviceName());
       if (!r.ok) throw new Error(r.error);
       setState("on"); setMsg("Turned on for this device.");
