@@ -75,6 +75,76 @@ isOneToOne: false
       referencedColumns: ["key"]
     }
                   ]
+                },"archive_files": {
+                  Row: {
+                    "created_at": string,"file_name": string | null,"folder_id": string,"id": string,"mime_type": string | null,"size_bytes": number | null,"storage_path": string | null,"title": string,"uploaded_by": string | null,"url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"file_name"?: string | null,"folder_id": string,"id"?: string,"mime_type"?: string | null,"size_bytes"?: number | null,"storage_path"?: string | null,"title": string,"uploaded_by"?: string | null,"url"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"file_name"?: string | null,"folder_id"?: string,"id"?: string,"mime_type"?: string | null,"size_bytes"?: number | null,"storage_path"?: string | null,"title"?: string,"uploaded_by"?: string | null,"url"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "archive_files_folder_id_fkey"
+      columns: ["folder_id"]
+isOneToOne: false
+      referencedRelation: "archive_folders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "archive_files_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"archive_folders": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"name": string,"parent_id": string | null,"project_id": string | null,"updated_at": string,"visibility": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"parent_id"?: string | null,"project_id"?: string | null,"updated_at"?: string,"visibility"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"parent_id"?: string | null,"project_id"?: string | null,"updated_at"?: string,"visibility"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "archive_folders_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "archive_folders_parent_id_fkey"
+      columns: ["parent_id"]
+isOneToOne: false
+      referencedRelation: "archive_folders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "archive_folders_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project_fund_summary"
+      referencedColumns: ["project_id"]
+    },{
+      foreignKeyName: "archive_folders_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project_overview"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "archive_folders_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"audit_logs": {
                   Row: {
                     "action": string,"actor_id": string | null,"actor_user": string | null,"changes": Json | null,"created_at": string,"id": number,"record_id": string | null,"table_name": string
@@ -2249,6 +2319,9 @@ isOneToOne: false
 "approve_ops_request":
 { Args: { "p_approve": boolean,"p_note"?: string,"p_request": string }; Returns: string
                            },
+"archive_visible":
+{ Args: { "p_project": string,"p_visibility": string }; Returns: boolean
+                           },
 "assign_ops_request":
 { Args: { "p_assignee": string,"p_request": string }; Returns: undefined
                            },
@@ -2267,6 +2340,9 @@ isOneToOne: false
 "can_edit_sop":
 { Args: { "p_department": string,"p_owner": string }; Returns: boolean
                            },
+"can_manage_archive_folder":
+{ Args: { "fid": string }; Returns: boolean
+                           },
 "can_manage_checklist":
 { Args: { "p_creator": string,"p_department": string }; Returns: boolean
                            },
@@ -2278,6 +2354,9 @@ isOneToOne: false
                            },
 "can_run_incident":
 { Args: { "i": Omit<Database["public"]['Tables']["ops_incidents"]['Row'], Database["public"]['Tables']["ops_incidents"]['ComputedFields']> }; Returns: boolean
+                           },
+"can_see_archive_folder":
+{ Args: { "fid": string }; Returns: boolean
                            },
 "can_see_document":
 { Args: { "p_category": string,"p_project": string }; Returns: boolean

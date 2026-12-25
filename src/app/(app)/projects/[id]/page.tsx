@@ -147,6 +147,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       )}
       {view === "milestones" && <Milestones projectId={id} milestones={msWithCounts} canManage={!!canManage} />}
       {view === "team" && <Team projectId={id} members={members} candidates={allPeople ?? []} canManage={!!canManage} managerId={project.manager_id} />}
+      {view === "records" && <Link href={`/documents/archive?project=${id}`} className="mb-3 inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-3 py-1.5 text-[12.5px] font-medium text-navy-800 hover:bg-surface">Open this project&apos;s archive folders →</Link>}
       {view === "records" && <RecordsView projectId={id} canManage={!!canManage} isMember={isMember} myDept={s.employee.department_id ?? null} canFinance={can(s, "finance.read") || !!canManage} departments={depts ?? []} />}
       {view === "funds" && (canManage || can(s, "finance.read")) && <FundsView projectId={id} canManage={!!canManage} canDecide={can(s, "finance.approve") || can(s, "projects.manage_all")} />}
       {view === "settings" && canManage && (

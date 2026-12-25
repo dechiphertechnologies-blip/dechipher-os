@@ -24,7 +24,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
     ...(leadership ? ["leadership" as const] : []),
   ];
 
-  const tabs = <Tabs active={view === "projects" ? "projects" : "library"} items={[{ key: "library", label: "Company library", href: "/documents" }, { key: "projects", label: "Project files", href: "/documents?view=projects" }]} />;
+  const tabs = <Tabs active={view === "projects" ? "projects" : "library"} items={[{ key: "library", label: "Company library", href: "/documents" }, { key: "projects", label: "Project files", href: "/documents?view=projects" }, { key: "archive", label: "Archive folders", href: "/documents/archive" }]} />;
   const header = <PageHeader title="Documents" description="One place for the company's own documents and every file filed on a project. You only see what you're allowed to." />;
 
   if (view === "projects") {
