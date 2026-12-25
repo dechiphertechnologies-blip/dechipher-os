@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useRef } from "react";
+import { useKeepForm } from "@/lib/use-keep-form";
 import { useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { saveMyDetails } from "@/lib/actions/staff-details";
@@ -14,14 +15,16 @@ const PHONE_PATTERN = "(\\+?234|0)[789][01][0-9 \\-]{8,11}";
 
 /** "My details": the person completes or corrects their own staff record. */
 export function MyDetailsForm({ basics, details, missing }: { basics: BasicDefaults; details: StaffDetailsDefaults; missing: string[] }) {
-  const [state, action] = useActionState(saveMyDetails, null);
+  const [state, action, pending] = useActionState(saveMyDetails, null);
+  const form = useRef<HTMLFormElement>(null);
+  const onSubmit = useKeepForm(action, state, form);
   const router = useRouter();
   const fe = state?.fieldErrors ?? {};
   const b = (k: keyof BasicDefaults) => basics[k] ?? "";
   useEffect(() => { if (state?.ok) router.refresh(); }, [state, router]);
 
   return (
-    <form action={action} encType="multipart/form-data" className="flex flex-col gap-5">
+    <form ref={form} onSubmit={onSubmit} encType="multipart/form-data" className="flex flex-col gap-5">
       {missing.length > 0 ? (
         <div className="rounded-lg border border-brand-orange/40 bg-brand-orange/5 px-4 py-3 text-[13px] text-ink-2">
           <b className="text-ink">Still needed:</b> {missing.join(", ")}.
@@ -63,7 +66,7 @@ export function MyDetailsForm({ basics, details, missing }: { basics: BasicDefau
       </Card>
       <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex-1">{state?.ok ? <p className="text-[13px] font-medium text-success">{state.message}</p> : <FormMessage state={state} />}</div>
-        <SubmitButton size="lg" pendingText="Saving…">Save my details</SubmitButton>
+        <SubmitButton size="lg" pendingText="Saving…" pending={pending}>Save my details</SubmitButton>
       </div>
     </form>
   );

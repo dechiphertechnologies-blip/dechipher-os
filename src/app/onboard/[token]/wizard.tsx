@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { useFormStatus } from "react-dom";
+import { useKeepForm } from "@/lib/use-keep-form";
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { acceptInvitation, type InvitationPreview } from "@/lib/actions/invitations";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
@@ -24,8 +24,7 @@ const STEPS = [
   { key: "security", title: "Password", fields: ["password", "confirm", "consent"] },
 ];
 
-function Finish() {
-  const { pending } = useFormStatus();
+function Finish({ pending }: { pending: boolean }) {
   return (
     <Button type="submit" variant="accent" size="lg" disabled={pending}>
       {pending ? <><Loader2 className="animate-spin" /> Creating your account…</> : <><Check /> Complete setup</>}
@@ -34,7 +33,9 @@ function Finish() {
 }
 
 export function OnboardingWizard({ token, invite }: { token: string; invite: InvitationPreview }) {
-  const [state, action] = useActionState(acceptInvitation, null);
+  const [state, action, pending] = useActionState(acceptInvitation, null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const onSubmit = useKeepForm(action, state, formRef);
   const [step, setStep] = useState(0);
   const [show, setShow] = useState(false);
   const [pw, setPw] = useState("");
@@ -71,7 +72,7 @@ export function OnboardingWizard({ token, invite }: { token: string; invite: Inv
         ))}
       </ol>
 
-      <form action={action} noValidate encType="multipart/form-data" className="rounded-xl border border-line bg-white shadow-card">
+      <form ref={formRef} onSubmit={onSubmit} noValidate encType="multipart/form-data" className="rounded-xl border border-line bg-white shadow-card">
         <input type="hidden" name="token" value={token} />
 
         <div ref={(el) => { panels.current[0] = el; }} hidden={step !== 0} className="p-6 sm:p-8">
@@ -179,7 +180,7 @@ export function OnboardingWizard({ token, invite }: { token: string; invite: Inv
           <div>{step > 0 && <Button type="button" variant="ghost" onClick={() => setStep((s) => s - 1)}><ArrowLeft /> Back</Button>}</div>
           <div className="flex items-center gap-3">
             <span className="hidden text-[12px] text-muted sm:inline">Step {step + 1} of {STEPS.length}</span>
-            {step < STEPS.length - 1 ? <Button type="button" onClick={next}>{step === 0 ? "Details are correct" : "Continue"} <ArrowRight /></Button> : <Finish />}
+            {step < STEPS.length - 1 ? <Button type="button" onClick={next}>{step === 0 ? "Details are correct" : "Continue"} <ArrowRight /></Button> : <Finish pending={pending} />}
           </div>
         </div>
         {state && !state.ok && <div className="px-6 pb-5 sm:px-8"><FormMessage state={state} /></div>}

@@ -22,9 +22,11 @@ export async function saveMyDetails(_: ActionState, fd: FormData): Promise<Actio
     id_document: validateDoc(id_document, "ID", !current?.id_document_path), cv: validateDoc(cv, "CV", !current?.cv_path),
   }).filter(([, e]) => e)) as Record<string, string>;
   if (!basics.success || !details.success || Object.keys(fileErrors).length) {
-    return { ok: false, error: "Some details need attention.", fieldErrors: {
+    const fieldErrors = {
       ...(basics.success ? {} : zodToState(basics.error)?.fieldErrors), ...(details.success ? {} : zodToState(details.error)?.fieldErrors), ...fileErrors,
-    } };
+    } as Record<string, string>;
+    const list = Object.values(fieldErrors).filter(Boolean);
+    return { ok: false, error: `Not saved yet. Fix ${list.length === 1 ? "this" : `these ${list.length}`} and press Save again: ${list.join("; ")}.`, fieldErrors };
   }
 
   const uploads: { id_document_path?: string; cv_path?: string } = {};

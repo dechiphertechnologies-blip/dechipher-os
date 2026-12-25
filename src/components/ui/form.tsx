@@ -6,8 +6,9 @@ import { Button, type ButtonProps } from "./button";
 
 export type ActionState = { ok: boolean; error?: string; fieldErrors?: Record<string, string>; message?: string; id?: string } | null;
 
-export function SubmitButton({ children, pendingText, ...props }: ButtonProps & { pendingText?: string }) {
-  const { pending } = useFormStatus();
+export function SubmitButton({ children, pendingText, pending: forced, ...props }: ButtonProps & { pendingText?: string; pending?: boolean }) {
+  const status = useFormStatus();
+  const pending = forced ?? status.pending;
   return (
     <Button type="submit" disabled={pending || props.disabled} {...props}>
       {pending && <Loader2 className="animate-spin" />}

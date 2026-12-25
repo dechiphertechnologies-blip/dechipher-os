@@ -39,7 +39,9 @@ export const StaffDetailsSchema = z.object({
 export type StaffDetails = z.infer<typeof StaffDetailsSchema>;
 export const STAFF_DETAIL_FIELDS = Object.keys(StaffDetailsSchema.shape) as (keyof StaffDetails)[];
 
-export const DOC_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+export const DOC_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+// Some phones send no file type, so the name's ending is accepted too (iPhone photos are .heic)
+const DOC_EXT = /\.(pdf|jpe?g|png|webp|heic|heif|docx?)$/i;
 export const MAX_DOC_MB = 5;
 
 /** Checks an uploaded ID or CV. `required` is false when one is already on file. */
@@ -47,7 +49,7 @@ export function validateDoc(file: unknown, what: string, required: boolean): str
   const empty = !(file instanceof File) || file.size === 0;
   if (empty) return required ? `Upload your ${what}` : null;
   const f = file as File;
-  if (!DOC_TYPES.includes(f.type)) return `Upload your ${what} as a PDF, Word document or photo`;
+  if (!DOC_TYPES.includes(f.type) && !DOC_EXT.test(f.name)) return `Upload your ${what} as a PDF, Word document or photo`;
   if (f.size > MAX_DOC_MB * 1048576) return `Your ${what} is too large (max ${MAX_DOC_MB} MB)`;
   return null;
 }
