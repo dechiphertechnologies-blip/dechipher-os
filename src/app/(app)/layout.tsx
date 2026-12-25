@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Sidebar } from "@/components/shell/sidebar";
 import { PresenceTracker } from "@/components/shell/presence-tracker";
 import { Topbar } from "@/components/shell/topbar";
-import { ServiceWorker } from "@/components/shell/push-setup";
+import { ServiceWorker, PushBanner } from "@/components/shell/push-setup";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   await enforceStaffChanges();
@@ -58,6 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           initialNotifications={notifications ?? []}
           initialUnread={unread ?? 0}
         />
+        <PushBanner />
         <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-6 sm:px-6 lg:px-8 print:p-0">{children}</main>
       </div>
     </div>

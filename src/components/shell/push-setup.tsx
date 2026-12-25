@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { BellRing, BellOff, Smartphone } from "lucide-react";
+import Link from "next/link";
+import { BellRing, BellOff, Smartphone, X } from "lucide-react";
 import { savePushSubscription, removePushSubscription, sendTestPush, vapidPublicKey } from "@/lib/actions/push";
 import { Button } from "@/components/ui/button";
 
@@ -26,7 +27,8 @@ export function ServiceWorker() {
   return null;
 }
 
-export function PushSetup() {
+/** This device's notification state, with turn on / off. Shared by the banner, the bell menu and the Notifications page. */
+export function usePush() {
   const [state, setState] = useState<State>("loading");
   const [msg, setMsg] = useState<string | null>(null), [busy, setBusy] = useState(false);
 
@@ -39,6 +41,9 @@ export function PushSetup() {
       const sub = await (await registration()).pushManager.getSubscription();
       setState(sub ? "on" : "off");
     })().catch(() => setState("unsupported"));
+    const sync = () => setState("on");
+    window.addEventListener("dechipher:push-on", sync);
+    return () => window.removeEventListener("dechipher:push-on", sync);
   }, []);
 
   async function turnOn() {
@@ -52,7 +57,7 @@ export function PushSetup() {
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
       const r = await savePushSubscription(sub.toJSON(), deviceName());
       if (!r.ok) throw new Error(r.error);
-      setState("on"); setMsg("Turned on for this device.");
+      setState("on"); setMsg("Turned on for this device."); window.dispatchEvent(new Event("dechipher:push-on"));
     } catch (e) { setMsg((e as Error).message || "Could not turn on notifications."); }
     finally { setBusy(false); }
   }
@@ -66,6 +71,47 @@ export function PushSetup() {
     setBusy(true); const r = await sendTestPush(); setBusy(false);
     setMsg(r.ok ? "Test sent. It should pop up in a few seconds." : r.error ?? "Could not send");
   }
+  return { state, msg, busy, turnOn, turnOff, test };
+}
+
+const HIDE_KEY = "dechipher:push-banner-hidden-until";
+
+/** A slim bar at the top of every page until notifications are on for this device (can be hidden for a week). */
+export function PushBanner() {
+  const { state, busy, msg, turnOn } = usePush();
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => { setHidden(Number(localStorage.getItem(HIDE_KEY) ?? 0) > Date.now()); }, []);
+  if (hidden || !["off", "ios-install"].includes(state)) return null;
+  const hide = () => { localStorage.setItem(HIDE_KEY, String(Date.now() + 7 * 864e5)); setHidden(true); };
+  return (
+    <div role="region" aria-label="Phone notifications" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-brand-orange/30 bg-brand-orange/10 px-4 py-2.5 text-[13px] sm:px-6 lg:px-8 print:hidden">
+      <BellRing className="size-4 shrink-0 text-brand-orange" />
+      {state === "off" ? <>
+        <span className="min-w-0 flex-1 text-ink-2"><b className="text-navy-900">Get alerts on this device</b> for calls, tasks, approvals and messages, even when the app is closed.</span>
+        <Button size="sm" variant="accent" disabled={busy} onClick={turnOn}>{busy ? "Turning on…" : "Turn on notifications"}</Button>
+      </> : <span className="min-w-0 flex-1 text-ink-2"><b className="text-navy-900">Want alerts on your iPhone?</b> Tap Share, then <b>Add to Home Screen</b>. Open DECHIPHER from the Home Screen and tap Turn on notifications.</span>}
+      <button type="button" onClick={hide} className="rounded p-1 text-muted hover:bg-white/60 hover:text-navy-800" aria-label="Hide for a week"><X className="size-4" /></button>
+      {msg && <p role="status" className="basis-full text-[12px] text-brand-red">{msg}</p>}
+    </div>
+  );
+}
+
+/** Small row for the bell menu: shows the state and a button to turn it on */
+export function PushMenuRow() {
+  const { state, busy, turnOn } = usePush();
+  if (state === "loading" || state === "unsupported") return null;
+  return (
+    <div className="flex items-center gap-2 border-t border-line px-3.5 py-2 text-[12.5px]">
+      {state === "on" ? <><BellRing className="size-3.5 text-success" /><span className="flex-1 text-success">Phone notifications on</span></>
+        : state === "off" ? <><BellOff className="size-3.5 text-muted" /><span className="flex-1 text-ink-2">Phone notifications off</span>
+            <Button size="sm" variant="accent" disabled={busy} onClick={turnOn}>Turn on</Button></>
+        : <><BellOff className="size-3.5 text-muted" /><Link href="/notifications#phone" className="flex-1 text-navy-700 hover:underline">{state === "blocked" ? "Notifications blocked: how to allow" : "How to get phone alerts"}</Link></>}
+    </div>
+  );
+}
+
+export function PushSetup() {
+  const { state, msg, busy, turnOn, turnOff, test } = usePush();
 
   return (
     <div className="grid gap-3 p-4 text-[13px]">

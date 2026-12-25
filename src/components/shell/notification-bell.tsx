@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { Bell, CheckCheck, Info } from "lucide-react";
 import { IncomingCall } from "@/components/calls/incoming-call";
+import { PushMenuRow } from "@/components/shell/push-setup";
 import { Menu, MenuTrigger, MenuContent } from "@/components/ui/dropdown";
 import { createClient } from "@/lib/supabase/client";
 import { markAllNotificationsRead, markNotificationRead } from "@/lib/actions/notifications";
@@ -100,6 +101,7 @@ export function NotificationBell({ employeeId, initial, initialUnread }: { emplo
             );
           })}
         </div>
+        <PushMenuRow />
         <Link href="/notifications" className="block border-t border-line px-3.5 py-2 text-center text-[12.5px] font-medium text-navy-700 hover:bg-surface">
           View all notifications
         </Link>
