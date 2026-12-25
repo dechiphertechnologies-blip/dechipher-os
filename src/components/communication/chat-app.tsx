@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Building2, Hash, Users, MessageCircle, FolderKanban, Landmark, Paperclip, Mic, Square, FileText, Download, Loader2, Check, CheckCheck, Plus, Search, Send, Pencil, Trash2, UserPlus, LogOut, X } from "lucide-react";
+import { ArrowLeft, Building2, Hash, Users, MessageCircle, FolderKanban, Landmark, Paperclip, Mic, Square, FileText, Download, Loader2, Check, CheckCheck, Plus, Search, Send, Pencil, Trash2, UserPlus, LogOut, X, Phone, Video } from "lucide-react";
+import { startCall } from "@/lib/actions/calls";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { CompanyLogo } from "@/components/companies/company-logo";
@@ -47,8 +48,30 @@ const shortWhen = (d: string | null) => {
 };
 
 function Linkified({ text }: { text: string }) {
+  // a call message ends with "/calls/<id>": show a Join button instead of the raw path
+  const call = text.match(/^(.*) · \/calls\/([0-9a-f-]{36})$/);
+  if (call) return <span className="inline-flex flex-wrap items-center gap-2">{call[1]}<Link href={`/calls/${call[2]}`} className="rounded-full bg-success px-2.5 py-0.5 text-[12px] font-semibold text-white no-underline hover:opacity-90">Join</Link></span>;
   return <>{text.split(/(https?:\/\/[^\s<]+)/g).map((part, i) => /^https?:\/\//.test(part)
     ? <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="break-all underline underline-offset-2">{part}</a> : <span key={i}>{part}</span>)}</>;
+}
+
+function CallButtons({ conversationId }: { conversationId: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const go = async (kind: "voice" | "video") => {
+    // open the tab inside the tap itself (phones block tabs opened later), then point it at the room
+    const tab = window.open("", "_blank");
+    setBusy(true); const r = await startCall(conversationId, kind); setBusy(false);
+    if (!r.ok || !r.id) { tab?.close(); return alert(r.error ?? "Could not start the call"); }
+    if (tab && r.url) { tab.opener = null; tab.location.href = r.url; }
+    router.push(`/calls/${r.id}${tab ? "" : "?start=1"}`);
+  };
+  return (
+    <div className="flex items-center gap-1">
+      <Button size="icon" variant="ghost" disabled={busy} onClick={() => go("voice")} aria-label="Voice call" title="Voice call"><Phone /></Button>
+      <Button size="icon" variant="ghost" disabled={busy} onClick={() => go("video")} aria-label="Video call" title="Video call"><Video /></Button>
+    </div>
+  );
 }
 
 function Avatar({ p, size = 8, online }: { p?: Person; size?: number; online?: boolean }) {
@@ -318,6 +341,7 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
                 <div className="truncate text-[12px] text-muted">{active.kind === "direct" && active.other_id
                   ? (online.has(active.other_id) ? <span className="font-medium text-emerald-600">Online</span> : lastSeenLabel(byId.get(active.other_id)?.last_seen_at))
                   : active.kind === "group" ? `${members.length} members` : active.kind === "company" ? `${active.member_count ?? 0} people · Company group` : active.subtitle}</div></div>
+              <CallButtons conversationId={active.id} />
               {active.kind === "group" && <Button size="sm" variant="ghost" onClick={() => setDialog("info")}><Users /> Members</Button>}
             </header>
             <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">

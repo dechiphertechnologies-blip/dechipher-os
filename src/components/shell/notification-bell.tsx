@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { Bell, CheckCheck, Info } from "lucide-react";
+import { IncomingCall } from "@/components/calls/incoming-call";
 import { Menu, MenuTrigger, MenuContent } from "@/components/ui/dropdown";
 import { createClient } from "@/lib/supabase/client";
 import { markAllNotificationsRead, markNotificationRead } from "@/lib/actions/notifications";
@@ -16,6 +17,8 @@ export function NotificationBell({ employeeId, initial, initialUnread }: { emplo
   const [items, setItems] = useState(initial);
   const [unread, setUnread] = useState(initialUnread);
   const [, start] = useTransition();
+  const [ringing, setRinging] = useState<Notification | null>(null);
+  const stopRinging = useCallback(() => setRinging(null), []);
 
   useEffect(() => { setItems(initial); setUnread(initialUnread); }, [initial, initialUnread]);
 
@@ -30,8 +33,10 @@ export function NotificationBell({ employeeId, initial, initialUnread }: { emplo
       channel = supabase
         .channel(`notifications:${employeeId}`)
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `recipient_id=eq.${employeeId}` }, (payload) => {
-          setItems((prev) => [payload.new as Notification, ...prev].slice(0, 12));
+          const n = payload.new as Notification;
+          setItems((prev) => [n, ...prev].slice(0, 12));
           setUnread((u) => u + 1);
+          if (n.type === "call" && Date.now() - new Date(n.created_at).getTime() < 60000) setRinging(n);
         })
         .subscribe();
     });
@@ -51,6 +56,8 @@ export function NotificationBell({ employeeId, initial, initialUnread }: { emplo
   };
 
   return (
+    <>
+    {ringing && <IncomingCall call={ringing} onClose={stopRinging} />}
     <Menu>
       <MenuTrigger className="relative rounded-md p-2 text-ink-2 hover:bg-surface hover:text-navy-800" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}>
         <Bell className="size-[18px]" />
@@ -98,5 +105,6 @@ export function NotificationBell({ employeeId, initial, initialUnread }: { emplo
         </Link>
       </MenuContent>
     </Menu>
+    </>
   );
 }
