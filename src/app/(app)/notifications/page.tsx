@@ -10,6 +10,7 @@ import { MarkAllRead } from "@/components/shell/mark-all-read";
 import { AnnounceForm } from "@/components/admin/announce-form";
 import { ago, date, fullName } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { PushSetup } from "@/components/shell/push-setup";
 
 export const metadata = { title: "Notifications" };
 
@@ -52,6 +53,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
           </Card>
         </div>
         <div className="flex flex-col gap-5">
+          <Card id="phone"><CardHeader title="Phone notifications" description="Install DECHIPHER OS on your phone and get alerts like a normal app." /><PushSetup /></Card>
           {can(s, "announcements.manage") && (
             <Card className={sp.announce ? "ring-2 ring-brand-orange/40" : ""}>
               <CardHeader title="Post an announcement" description="Every active employee is notified instantly." />

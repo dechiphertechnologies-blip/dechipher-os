@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Sidebar } from "@/components/shell/sidebar";
 import { PresenceTracker } from "@/components/shell/presence-tracker";
 import { Topbar } from "@/components/shell/topbar";
+import { ServiceWorker } from "@/components/shell/push-setup";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   await enforceStaffChanges();
@@ -48,6 +49,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex min-h-dvh">
       <PresenceTracker me={s.employee.id} />
+      <ServiceWorker />
       <Sidebar nav={nav} projects={projects} defaultCollapsed={collapsed} department={s.employee.department} counts={{ communication: Number(unreadMsgs ?? 0), meetings: invites ?? 0, "business-development": Number(followups ?? 0), finance: claimsWaiting, "hr-matters": Number(hrOpen ?? 0), relations: Number(hrToDo ?? 0), operations: Number(opsToDo ?? 0) }} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
