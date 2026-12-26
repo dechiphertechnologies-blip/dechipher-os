@@ -12,7 +12,10 @@ import { dbError, zodToState } from "./_util";
 export async function saveMyDetails(_: ActionState, fd: FormData): Promise<ActionState> {
   const s = await requireStaff();
   if (s.employee.employment_status === "suspended") return { ok: false, error: "Your account is suspended. Contact HR." };
-  const { id_document, cv, ...fields } = Object.fromEntries(fd);
+  const { id_document, cv, ...sent } = Object.fromEntries(fd);
+  // A drop-down nobody chose isn't sent at all; treat it as blank so the message says what to pick, not "received undefined"
+  const fields: Record<string, unknown> = Object.fromEntries([...Object.keys(BasicDetailsSchema.shape), ...Object.keys(StaffDetailsSchema.shape)].map((k) => [k, ""]));
+  Object.assign(fields, sent);
   const supabase = await createClient();
   const { data: current } = await supabase.from("employee_personal").select("id_document_path,cv_path").eq("employee_id", s.employee.id).maybeSingle();
 
@@ -26,7 +29,8 @@ export async function saveMyDetails(_: ActionState, fd: FormData): Promise<Actio
       ...(basics.success ? {} : zodToState(basics.error)?.fieldErrors), ...(details.success ? {} : zodToState(details.error)?.fieldErrors), ...fileErrors,
     } as Record<string, string>;
     const list = Object.values(fieldErrors).filter(Boolean);
-    return { ok: false, error: `Not saved yet. Fix ${list.length === 1 ? "this" : `these ${list.length}`} and press Save again: ${list.join("; ")}.`, fieldErrors };
+    const shown = list.length > 4 ? `${list.slice(0, 4).join("; ")}; and ${list.length - 4} more (marked in red)` : list.join("; ");
+    return { ok: false, error: `Not saved yet. Fix ${list.length === 1 ? "this" : `these ${list.length}`} and press Save again: ${shown}.`, fieldErrors };
   }
 
   const uploads: { id_document_path?: string; cv_path?: string } = {};
