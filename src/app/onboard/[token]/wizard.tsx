@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { useKeepForm } from "@/lib/use-keep-form";
+import { useKeepForm, safeAction } from "@/lib/use-keep-form";
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { acceptInvitation, type InvitationPreview } from "@/lib/actions/invitations";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
@@ -34,7 +34,7 @@ function Finish({ pending }: { pending: boolean }) {
 }
 
 export function OnboardingWizard({ token, invite }: { token: string; invite: InvitationPreview }) {
-  const [state, action, pending] = useActionState(acceptInvitation, null);
+  const [state, action, pending] = useActionState(safeAction(acceptInvitation), null);
   const formRef = useRef<HTMLFormElement>(null);
   const onSubmit = useKeepForm(action, state, formRef);
   const [step, setStep] = useState(0);

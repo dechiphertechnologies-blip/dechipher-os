@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef } from "react";
-import { useKeepForm } from "@/lib/use-keep-form";
+import { useKeepForm, safeAction } from "@/lib/use-keep-form";
 import { useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { saveMyDetails } from "@/lib/actions/staff-details";
@@ -15,7 +15,7 @@ import { PHONE_PATTERN } from "@/lib/phone";
 
 /** "My details": the person completes or corrects their own staff record. */
 export function MyDetailsForm({ basics, details, missing }: { basics: BasicDefaults; details: StaffDetailsDefaults; missing: string[] }) {
-  const [state, action, pending] = useActionState(saveMyDetails, null);
+  const [state, action, pending] = useActionState(safeAction(saveMyDetails), null);
   const form = useRef<HTMLFormElement>(null);
   const onSubmit = useKeepForm(action, state, form);
   const router = useRouter();
