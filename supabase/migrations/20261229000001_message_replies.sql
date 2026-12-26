@@ -7,7 +7,7 @@ create or replace function public.messages_reply_guard() returns trigger
 language plpgsql set search_path = public as $$
 begin
   if tg_op = 'UPDATE' then
-    if new.reply_to_id is distinct from old.reply_to_id then raise exception 'Only the message text can be changed'; end if;
+    if new.reply_to_id is distinct from old.reply_to_id and new.reply_to_id is not null then raise exception 'Only the message text can be changed'; end if;
     return new;
   end if;
   if new.reply_to_id is not null and not exists (
