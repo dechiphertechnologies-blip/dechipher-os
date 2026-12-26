@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Building2, Hash, Users, MessageCircle, FolderKanban, Landmark, Paperclip, Mic, Square, FileText, Download, Loader2, Check, CheckCheck, Plus, Search, Send, Pencil, Trash2, UserPlus, LogOut, X, Phone, Video } from "lucide-react";
+import { ArrowLeft, Building2, Hash, Users, MessageCircle, FolderKanban, Landmark, Paperclip, Mic, Square, FileText, Download, Loader2, Check, CheckCheck, Plus, Search, Send, Pencil, Trash2, UserPlus, LogOut, X, Phone, Video, Reply } from "lucide-react";
 import { startCall } from "@/lib/actions/calls";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ export type ChatMessage = {
   attachment_kind?: "audio" | "image" | "video" | "file" | null; duration_ms?: number | null;
   /** set when the sender spoke for a department (department desks) */
   as_department_id?: string | null;
+  /** the message this one answers (shown quoted above it) */
+  reply_to_id?: string | null;
 };
 /** Department desks: the departments the viewer may speak for, every department's name, and each desk's two sides */
 export type DeskSetup = { speakFor: string[]; departments: { id: string; name: string }[]; desks: Record<string, { department_id: string; counterpart_department_id: string | null }> };
@@ -74,6 +76,32 @@ function CallButtons({ conversationId }: { conversationId: string }) {
   );
 }
 
+/** One line describing a message, for quotes and the "Replying to" bar */
+function snippet(m: ChatMessage) {
+  if (m.deleted_at) return "This message was deleted";
+  const t = m.body.trim();
+  if (t) return t.replace(/ · \/calls\/[0-9a-f-]{36}$/, "").slice(0, 140);
+  return m.attachment_kind === "audio" ? "🎤 Voice note" : m.attachment_kind === "image" ? "📷 Photo" : m.attachment_kind === "video" ? "🎬 Video" : m.attachment_name ? `📎 ${m.attachment_name}` : "Message";
+}
+
+/** The message a reply answers, shown small above it; tap to jump to the original */
+function Quoted({ m, mine, who }: { m?: ChatMessage; mine: boolean; who: (m: ChatMessage) => string }) {
+  const jump = () => {
+    const el = m && document.getElementById(`msg-${m.id}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("bg-brand-orange/15"); setTimeout(() => el.classList.remove("bg-brand-orange/15"), 1600);
+  };
+  return (
+    <button type="button" onClick={jump} disabled={!m}
+      className={cn("mb-1.5 block w-full min-w-[140px] rounded-md border-l-4 px-2.5 py-1 text-left text-[12px] leading-snug",
+        mine ? "border-brand-orange bg-white/10 text-navy-100" : "border-navy-600 bg-white text-ink-2")}>
+      {m ? <><span className={cn("block font-semibold", mine ? "text-white" : "text-navy-800")}>{who(m)}</span><span className="line-clamp-2 break-words">{snippet(m)}</span></>
+        : <span className="italic">Original message</span>}
+    </button>
+  );
+}
+
 function Avatar({ p, size = 8, online }: { p?: Person; size?: number; online?: boolean }) {
   const cls = size === 8 ? "size-8 text-[11px]" : "size-9 text-[12px]";
   const face = p?.avatar_url ? <img src={p.avatar_url} alt="" className={cn(cls, "shrink-0 rounded-full object-cover")} />
@@ -120,6 +148,8 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
   const [err, setErr] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | "dm" | "group" | "info" | "desk">(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const [sending, setSending] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [recording, setRecording] = useState<{ started: number; elapsed: number } | null>(null);
@@ -206,10 +236,10 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
       setMsgs((cur) => cur.map((x) => (x.id === editing ? { ...x, body, edited_at: new Date().toISOString() } : x)));
       setEditing(null); setText(""); return;
     }
-    const { data, error } = await supabase.from("messages").insert({ conversation_id: activeId, body, as_department_id: sendAs && canSpeak.includes(sendAs) ? sendAs : null }).select(MSG_COLUMNS).single();
+    const { data, error } = await supabase.from("messages").insert({ conversation_id: activeId, body, as_department_id: sendAs && canSpeak.includes(sendAs) ? sendAs : null, reply_to_id: replyTo?.id ?? null }).select(MSG_COLUMNS).single();
     setSending(false);
     if (error || !data) return setErr("Message not sent. Check your connection and try again.");
-    setText("");
+    setText(""); setReplyTo(null);
     setMsgs((cur) => (cur.some((x) => x.id === data.id) ? cur : [...cur, data as ChatMessage]));
     setInbox((cur) => { const i = cur.findIndex((x) => x.id === activeId); if (i < 0) return cur; const c = { ...cur[i], last_message_at: data.created_at, last_body: body, last_sender: byId.get(me)?.first_name ?? null }; return [c, ...cur.slice(0, i), ...cur.slice(i + 1)]; });
   }
@@ -228,11 +258,12 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
     const { data, error } = await supabase.from("messages").insert({
       conversation_id: activeId, body: caption, attachment_path: path, attachment_name: name.slice(0, 255), attachment_type: type.slice(0, 120),
       attachment_size: file.size, attachment_kind: kindOf(type), duration_ms: durationMs ? Math.round(durationMs) : null,
-      as_department_id: sendAs && canSpeak.includes(sendAs) ? sendAs : null,
+      as_department_id: sendAs && canSpeak.includes(sendAs) ? sendAs : null, reply_to_id: replyTo?.id ?? null,
     }).select(MSG_COLUMNS).single();
     setSending(false);
     if (error || !data) { await supabase.storage.from("chat-files").remove([path]); return setErr("Not sent. Check your connection and try again."); }
     if (caption) setText("");
+    setReplyTo(null);
     setMsgs((cur) => (cur.some((x) => x.id === data.id) ? cur : [...cur, data as ChatMessage]));
     setInbox((cur) => { const i = cur.findIndex((x) => x.id === activeId); if (i < 0) return cur; const c = { ...cur[i], last_message_at: data.created_at, last_body: caption || (kindOf(type) === "audio" ? "Voice note" : kindOf(type) === "image" ? "Photo" : kindOf(type) === "video" ? "Video" : `File: ${name}`), last_sender: byId.get(me)?.first_name ?? null }; return [c, ...cur.slice(0, i), ...cur.slice(i + 1)]; });
   }
@@ -366,7 +397,7 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
                 return (
                   <div key={m.id}>
                     {newDay && <div className="my-3 text-center text-[11px] font-medium text-muted">{day(m.created_at)}</div>}
-                    <div className={cn("group flex gap-2", mine && "flex-row-reverse", grouped ? "mt-0.5" : "mt-3")}>
+                    <div id={`msg-${m.id}`} className={cn("group flex scroll-mt-24 gap-2 rounded-lg transition-colors duration-700", mine && "flex-row-reverse", grouped ? "mt-0.5" : "mt-3")}>
                       <div className="w-8 shrink-0">{!grouped && !mine && <Avatar p={p} />}</div>
                       <div className={cn("flex max-w-[75%] flex-col", mine && "items-end")}>
                         {!grouped && <div className={cn("mb-0.5 text-[11px] text-muted", mine && "text-right")}>
@@ -375,6 +406,7 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
                         <div className={cn("whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[13.5px] leading-[1.5]",
                           m.deleted_at ? "border border-dashed border-line bg-white italic text-muted" : mine ? "rounded-tr-sm bg-navy-800 text-white" : "rounded-tl-sm bg-surface text-ink")}>
                           {m.deleted_at ? "This message was deleted" : <>
+                            {m.reply_to_id && <Quoted m={msgs.find((x) => x.id === m.reply_to_id)} mine={mine} who={(x) => x.sender_id === me ? "You" : (x.as_department_id ? deptName.get(x.as_department_id) : byId.get(x.sender_id ?? "")?.name) ?? "Someone"} />}
                             {m.attachment_path && <Attachment m={m} mine={mine} />}
                             {m.body.trim() && <span className={m.attachment_path ? "mt-1.5 block" : undefined}><Linkified text={m.body} /></span>}
                           </>}
@@ -385,10 +417,11 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
                           <div className="mt-0.5 text-[10.5px] text-muted">Seen by {seenBy.length > 3 ? `${seenBy.slice(0, 3).join(", ")} and ${seenBy.length - 3} more` : seenBy.join(", ")}</div>
                         )}
                       </div>
-                      {mine && !m.deleted_at && (
-                        <div className="flex items-center gap-0.5 self-center opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
-                          {(m.body.trim() || !m.attachment_path) && <button type="button" onClick={() => { setEditing(m.id); setText(m.body); }} className="rounded p-1 text-muted hover:bg-surface hover:text-navy-800" aria-label="Edit message"><Pencil className="size-3.5" /></button>}
-                          <button type="button" onClick={() => remove(m.id)} className="rounded p-1 text-muted hover:bg-surface hover:text-brand-red" aria-label="Delete message"><Trash2 className="size-3.5" /></button>
+                      {!m.deleted_at && (
+                        <div className="flex items-center gap-0.5 self-center opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-60">
+                          <button type="button" onClick={() => { setEditing(null); setReplyTo(m); box.current?.focus(); }} className="rounded p-1 text-muted hover:bg-surface hover:text-navy-800" aria-label="Reply to this message" title="Reply"><Reply className="size-3.5" /></button>
+                          {mine && (m.body.trim() || !m.attachment_path) && <button type="button" onClick={() => { setReplyTo(null); setEditing(m.id); setText(m.body); }} className="rounded p-1 text-muted hover:bg-surface hover:text-navy-800" aria-label="Edit message"><Pencil className="size-3.5" /></button>}
+                          {mine && <button type="button" onClick={() => remove(m.id)} className="rounded p-1 text-muted hover:bg-surface hover:text-brand-red" aria-label="Delete message"><Trash2 className="size-3.5" /></button>}
                         </div>
                       )}
                     </div>
@@ -409,6 +442,14 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
                 </select>
               </div>
             )}
+            {replyTo && !editing && (
+              <div className="mx-4 mb-1 flex items-start gap-2 rounded-md border-l-4 border-brand-orange bg-surface px-3 py-1.5 text-[12px]">
+                <Reply className="mt-0.5 size-3.5 shrink-0 text-brand-orange" />
+                <div className="min-w-0 flex-1"><div className="font-semibold text-navy-800">Replying to {replyTo.sender_id === me ? "yourself" : (replyTo.as_department_id ? deptName.get(replyTo.as_department_id) : byId.get(replyTo.sender_id ?? "")?.name) ?? "this message"}</div>
+                  <div className="truncate text-muted">{snippet(replyTo)}</div></div>
+                <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply" className="rounded p-0.5 text-muted hover:text-navy-800"><X className="size-3.5" /></button>
+              </div>
+            )}
             {editing && <div className="mx-4 mb-1 flex items-center justify-between rounded-md bg-amber-50 px-3 py-1.5 text-[12px] text-amber-900">Editing your message<button type="button" onClick={() => { setEditing(null); setText(""); }} aria-label="Cancel edit"><X className="size-3.5" /></button></div>}
             {recording ? (
               <div className="flex items-center gap-3 border-t border-line p-3">
@@ -421,7 +462,7 @@ export function ChatApp({ me, conversations, active, initialMessages, members, p
             <form onSubmit={send} className="flex items-end gap-2 border-t border-line p-3">
               <input ref={fileInput} type="file" className="sr-only" aria-label="Attach a file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void sendFile(f, f.name); }} />
               {!editing && <Button type="button" variant="ghost" disabled={sending} onClick={() => fileInput.current?.click()} aria-label="Attach a photo, video or file" title="Photo, video or file"><Paperclip /></Button>}
-              <textarea value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={4000}
+              <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={4000}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
                 onPaste={(e) => { const f = Array.from(e.clipboardData.files)[0]; if (f && !editing) { e.preventDefault(); void sendFile(f, f.name || "pasted-image.png"); } }}
                 placeholder={`Message ${active.kind === "direct" ? active.title?.split(" ")[0] : active.title}`} aria-label="Write a message"

@@ -1019,14 +1019,14 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "as_department_id": string | null,"attachment_kind": string | null,"attachment_name": string | null,"attachment_path": string | null,"attachment_size": number | null,"attachment_type": string | null,"body": string,"conversation_id": string,"created_at": string,"deleted_at": string | null,"duration_ms": number | null,"edited_at": string | null,"id": string,"sender_id": string | null
+                    "as_department_id": string | null,"attachment_kind": string | null,"attachment_name": string | null,"attachment_path": string | null,"attachment_size": number | null,"attachment_type": string | null,"body": string,"conversation_id": string,"created_at": string,"deleted_at": string | null,"duration_ms": number | null,"edited_at": string | null,"id": string,"reply_to_id": string | null,"sender_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "as_department_id"?: string | null,"attachment_kind"?: string | null,"attachment_name"?: string | null,"attachment_path"?: string | null,"attachment_size"?: number | null,"attachment_type"?: string | null,"body": string,"conversation_id": string,"created_at"?: string,"deleted_at"?: string | null,"duration_ms"?: number | null,"edited_at"?: string | null,"id"?: string,"sender_id"?: string | null
+                    "as_department_id"?: string | null,"attachment_kind"?: string | null,"attachment_name"?: string | null,"attachment_path"?: string | null,"attachment_size"?: number | null,"attachment_type"?: string | null,"body": string,"conversation_id": string,"created_at"?: string,"deleted_at"?: string | null,"duration_ms"?: number | null,"edited_at"?: string | null,"id"?: string,"reply_to_id"?: string | null,"sender_id"?: string | null
                   }
                   Update: {
-                    "as_department_id"?: string | null,"attachment_kind"?: string | null,"attachment_name"?: string | null,"attachment_path"?: string | null,"attachment_size"?: number | null,"attachment_type"?: string | null,"body"?: string,"conversation_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"duration_ms"?: number | null,"edited_at"?: string | null,"id"?: string,"sender_id"?: string | null
+                    "as_department_id"?: string | null,"attachment_kind"?: string | null,"attachment_name"?: string | null,"attachment_path"?: string | null,"attachment_size"?: number | null,"attachment_type"?: string | null,"body"?: string,"conversation_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"duration_ms"?: number | null,"edited_at"?: string | null,"id"?: string,"reply_to_id"?: string | null,"sender_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1046,6 +1046,12 @@ isOneToOne: false
       columns: ["conversation_id"]
 isOneToOne: false
       referencedRelation: "conversations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "messages_reply_to_id_fkey"
+      columns: ["reply_to_id"]
+isOneToOne: false
+      referencedRelation: "messages"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "messages_sender_id_fkey"
@@ -2708,6 +2714,14 @@ isOneToOne: false
                            },
 "propose_staff_action":
 { Args: { "p_effective": string,"p_employee": string,"p_ends"?: string,"p_kind": string,"p_last_day"?: string,"p_letter": string,"p_notice_days"?: number,"p_query"?: string,"p_reason": string,"p_with_pay"?: boolean }; Returns: string
+                           },
+"push_keys":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "private_key": string,"public_key": string,"webhook_secret": string
+            }[]
+                           },
+"push_set_vapid":
+{ Args: { "p_private": string,"p_public": string }; Returns: string
                            },
 "record_retainer_payment":
 { Args: { "p_amount": number,"p_paid_on": string,"p_reference": string,"pid": string }; Returns: undefined
