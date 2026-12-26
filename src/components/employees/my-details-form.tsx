@@ -65,7 +65,7 @@ export function MyDetailsForm({ basics, details, missing }: { basics: BasicDefau
         <CardBody className="grid gap-4 sm:grid-cols-2"><DocumentFields fe={fe} d={details} /></CardBody>
       </Card>
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <div className="flex-1">{state?.ok ? <p className="text-[13px] font-medium text-success">{state.message}</p> : <FormMessage state={state} />}</div>
+        <div className="flex-1">{state?.ok ? <p role="status" className={`text-[13px] font-medium ${state.fieldErrors ? "text-amber-700" : "text-success"}`}>{state.message}</p> : <FormMessage state={state} />}</div>
         <SubmitButton size="lg" pendingText="Saving…" pending={pending}>Save my details</SubmitButton>
       </div>
     </form>
