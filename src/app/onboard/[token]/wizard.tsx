@@ -11,6 +11,7 @@ import { PhotoCapture } from "@/components/employees/photo-capture";
 import { PersonalFields, KinGuarantorFields, DocumentFields } from "@/components/employees/staff-details-fields";
 import { label } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { PHONE_PATTERN } from "@/lib/phone";
 const naira = (n: number) => "₦" + n.toLocaleString("en-NG", { maximumFractionDigits: 2 });
 
 const STEPS = [
@@ -90,7 +91,7 @@ export function OnboardingWizard({ token, invite }: { token: string; invite: Inv
         <div ref={(el) => { panels.current[1] = el; }} hidden={step !== 1} className="grid gap-4 p-6 sm:grid-cols-2 sm:p-8">
           <div className="sm:col-span-2"><h2 className="font-display text-[22px] font-bold text-navy-900">About you</h2>
             <p className="mt-1 text-[13px] text-muted">Your phone number and a short bio appear in the staff directory. Everything else stays private to you and HR.</p></div>
-          <Field label="Phone number" required error={fe.phone}><Input name="phone" type="tel" inputMode="tel" required pattern="(\+?234|0)[789][01][0-9 \-]{8,11}" placeholder="0803 123 4567" /></Field>
+          <Field label="Phone number" required error={fe.phone}><Input name="phone" type="tel" inputMode="tel" required pattern={PHONE_PATTERN} placeholder="0803 123 4567" /></Field>
           <Field label="Date of birth" required error={fe.date_of_birth}><Input name="date_of_birth" type="date" required max={new Date(Date.now() - 16 * 365.25 * 864e5).toISOString().slice(0, 10)} /></Field>
           <Field label="Gender" required error={fe.gender}>
             <Select name="gender" required defaultValue=""><option value="" disabled>Select…</option><option value="female">Female</option><option value="male">Male</option></Select>
@@ -112,7 +113,7 @@ export function OnboardingWizard({ token, invite }: { token: string; invite: Inv
           <Field label="Relationship" required error={fe.emergency_contact_relationship}>
             <Select name="emergency_contact_relationship" required defaultValue=""><option value="" disabled>Select…</option>{RELATIONSHIPS.map((r) => <option key={r}>{r}</option>)}</Select>
           </Field>
-          <Field label="Phone number" required error={fe.emergency_contact_phone}><Input name="emergency_contact_phone" type="tel" required pattern="(\+?234|0)[789][01][0-9 \-]{8,11}" placeholder="0803 123 4567" /></Field>
+          <Field label="Phone number" required error={fe.emergency_contact_phone}><Input name="emergency_contact_phone" type="tel" required pattern={PHONE_PATTERN} placeholder="0803 123 4567" /></Field>
           <KinGuarantorFields fe={fe} />
         </div>
 

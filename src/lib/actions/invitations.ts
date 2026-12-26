@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { COMPANY_COLUMNS, DECHIPHER_BRAND, type CompanyBrand } from "@/lib/companies";
 import { z } from "zod";
+import { ngPhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireSession } from "@/lib/auth";
@@ -142,10 +143,9 @@ export async function getInvitationByToken(token: string): Promise<{ invite: Inv
   };
 }
 
-const NG_PHONE = /^(\+?234|0)[789][01]\d{8}$/;
 const AcceptSchema = z.object({
   token: z.string().min(30).max(60),
-  phone: z.string().trim().transform((v) => v.replace(/[\s-]/g, "")).refine((v) => NG_PHONE.test(v), "Enter a valid Nigerian phone number, e.g. 0803 123 4567"),
+  phone: ngPhone(),
   date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date of birth is required")
     .refine((v) => { const age = (Date.now() - Date.parse(v)) / (365.25 * 864e5); return age >= 16 && age <= 90; }, "Check your date of birth"),
   gender: z.enum(["female", "male"], { error: "Select your gender" }),
@@ -153,7 +153,7 @@ const AcceptSchema = z.object({
   state_of_origin: z.string().trim().min(2, "Select your state of origin").max(40),
   emergency_contact_name: z.string().trim().min(3, "Enter your emergency contact's name").max(120),
   emergency_contact_relationship: z.string().trim().min(2, "Enter the relationship").max(40),
-  emergency_contact_phone: z.string().trim().transform((v) => v.replace(/[\s-]/g, "")).refine((v) => NG_PHONE.test(v), "Enter a valid Nigerian phone number"),
+  emergency_contact_phone: ngPhone(),
   bank_name: z.string().trim().min(2, "Select your bank").max(80),
   bank_account_number: z.string().trim().regex(/^\d{10}$/, "NUBAN account numbers have 10 digits"),
   bank_account_name: z.string().trim().min(3, "Enter the account name").max(120),

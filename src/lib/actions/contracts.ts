@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { ngPhone } from "@/lib/phone";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -44,17 +45,16 @@ export async function setSignatorySignature(companyId: string, slot: string, pat
   return { ok: true };
 }
 
-const NG_PHONE = /^(\+?234|0)[789][01]\d{8}$/;
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date");
 const optText = (max: number) => z.preprocess(emptyToNull, z.string().trim().max(max).nullable());
 const NewContractSchema = z.object({
   company_id: uuid,
   first_name: z.string().trim().min(1, "First name is required").max(80),
   last_name: z.string().trim().min(1, "Last name is required").max(80),
-  phone: z.string().trim().transform((v) => v.replace(/[\s-]/g, "")).refine((v) => NG_PHONE.test(v), "Enter a valid Nigerian phone number"),
+  phone: ngPhone(),
   email: z.preprocess(emptyToNull, z.string().trim().toLowerCase().email("Enter a valid email, or leave it blank").nullable()),
   residential_address: z.string().trim().min(8, "Enter their address").max(300),
-  nin: z.preprocess(emptyToNull, z.string().trim().regex(/^\d{11}$/, "NIN has 11 digits").nullable()),
+  nin: z.preprocess((v) => emptyToNull(typeof v === "string" ? v.replace(/[\s-]/g, "") : v), z.string().regex(/^\d{11}$/, "NIN has 11 digits").nullable()),
   department_id: z.preprocess(emptyToNull, uuid.nullable()),
   kind: z.enum(Object.keys(CONTRACT_KINDS) as [keyof typeof CONTRACT_KINDS], { error: "Choose the role" }),
   starts_on: date,

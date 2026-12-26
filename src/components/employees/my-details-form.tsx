@@ -10,8 +10,8 @@ import { SubmitButton, FormMessage } from "@/components/ui/form";
 import { NG_STATES, RELATIONSHIPS } from "@/lib/ng";
 import { PersonalFields, KinGuarantorFields, DocumentFields, type StaffDetailsDefaults } from "./staff-details-fields";
 import type { BasicDefaults } from "@/lib/staff-record";
+import { PHONE_PATTERN } from "@/lib/phone";
 
-const PHONE_PATTERN = "(\\+?234|0)[789][01][0-9 \\-]{8,11}";
 
 /** "My details": the person completes or corrects their own staff record. */
 export function MyDetailsForm({ basics, details, missing }: { basics: BasicDefaults; details: StaffDetailsDefaults; missing: string[] }) {
@@ -24,7 +24,7 @@ export function MyDetailsForm({ basics, details, missing }: { basics: BasicDefau
   useEffect(() => { if (state?.ok) router.refresh(); }, [state, router]);
 
   return (
-    <form ref={form} onSubmit={onSubmit} encType="multipart/form-data" className="flex flex-col gap-5">
+    <form ref={form} onSubmit={onSubmit} noValidate encType="multipart/form-data" className="flex flex-col gap-5">
       {missing.length > 0 ? (
         <div className="rounded-lg border border-brand-orange/40 bg-brand-orange/5 px-4 py-3 text-[13px] text-ink-2">
           <b className="text-ink">Still needed:</b> {missing.join(", ")}.

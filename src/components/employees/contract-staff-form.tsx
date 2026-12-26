@@ -7,8 +7,8 @@ import { Card, CardHeader, CardBody } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton, FormMessage } from "@/components/ui/form";
 import { PhotoCapture } from "./photo-capture";
+import { PHONE_PATTERN, NIN_PATTERN } from "@/lib/phone";
 
-const PHONE_PATTERN = "(\\+?234|0)[789][01][0-9 \\-]{8,11}";
 
 /** HR adds a driver, student representative or student ambassador and issues their signed contract. */
 export function ContractStaffForm({ company, units, signatories, defaultKind }: {
@@ -70,7 +70,7 @@ export function ContractStaffForm({ company, units, signatories, defaultKind }: 
           <Field label="Phone number" required error={fe.phone}><Input name="phone" type="tel" inputMode="tel" required pattern={PHONE_PATTERN} placeholder="0803 123 4567" /></Field>
           <Field label="Email (optional)" error={fe.email}><Input name="email" type="email" /></Field>
           <Field label="Address" required error={fe.residential_address} className="sm:col-span-2"><Input name="residential_address" required minLength={8} /></Field>
-          <Field label="NIN (optional)" error={fe.nin}><Input name="nin" inputMode="numeric" pattern="\d{11}" maxLength={11} placeholder="11 digits" /></Field>
+          <Field label="NIN (optional)" error={fe.nin}><Input name="nin" inputMode="numeric" pattern={NIN_PATTERN} maxLength={15} placeholder="11 digits" /></Field>
           <div className="sm:col-span-2"><Field label="Photo" required error={fe.photo} hint="Used on their ID card. A clear, front-facing photo."><PhotoCapture required compact /></Field></div>
         </CardBody>
       </Card>

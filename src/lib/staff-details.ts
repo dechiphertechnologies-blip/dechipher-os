@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ngPhone, ninDigits } from "@/lib/phone";
 
 /** The extra staff record collected at onboarding and in "My details": identity, next of kin, guarantor, education. */
 
@@ -15,14 +16,13 @@ export const QUALIFICATIONS = [
 export const optionLabel = (list: readonly (readonly [string, string])[], v: string | null | undefined) => list.find(([k]) => k === v)?.[1] ?? v ?? "—";
 
 const keys = <T extends readonly (readonly [string, string])[]>(list: T) => list.map(([k]) => k) as [T[number][0], ...T[number][0][]];
-const NG_PHONE = /^(\+?234|0)[789][01]\d{8}$/;
-const phone = (msg: string) => z.string().trim().transform((v) => v.replace(/[\s-]/g, "")).refine((v) => NG_PHONE.test(v), msg);
+const phone = (msg: string) => ngPhone(msg);
 const text = (min: number, max: number, msg: string) => z.string().trim().min(min, msg).max(max);
 
 export const StaffDetailsSchema = z.object({
   marital_status: z.enum(keys(MARITAL_STATUSES), { error: "Select your marital status" }),
   lga: text(2, 80, "Enter your local government area"),
-  nin: z.string().trim().regex(/^\d{11}$/, "Your NIN has 11 digits"),
+  nin: ninDigits(),
   id_document_type: z.enum(keys(ID_DOCUMENT_TYPES), { error: "Choose the ID you are uploading" }),
   next_of_kin_name: text(3, 120, "Enter your next of kin's full name"),
   next_of_kin_relationship: text(2, 40, "Select the relationship"),

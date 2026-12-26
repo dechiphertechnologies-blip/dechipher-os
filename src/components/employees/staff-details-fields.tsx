@@ -4,11 +4,11 @@ import { Paperclip } from "lucide-react";
 import { Field, Input, Select } from "@/components/ui/input";
 import { RELATIONSHIPS } from "@/lib/ng";
 import { ID_DOCUMENT_TYPES, MARITAL_STATUSES, MAX_DOC_MB, QUALIFICATIONS, type StaffDetails } from "@/lib/staff-details";
+import { PHONE_PATTERN, NIN_PATTERN } from "@/lib/phone";
 
 export type StaffDetailsDefaults = Partial<Record<keyof StaffDetails, string | number | null>> & {
   has_id_document?: boolean; has_cv?: boolean;
 };
-const PHONE_PATTERN = "(\\+?234|0)[789][01][0-9 \\-]{8,11}";
 const ACCEPT = ".pdf,.doc,.docx,image/jpeg,image/png,image/webp";
 const v = (d: StaffDetailsDefaults | undefined, k: keyof StaffDetails) => (d?.[k] ?? "") as string;
 
@@ -53,7 +53,7 @@ export function DocumentFields({ fe, d }: { fe: Record<string, string | undefine
     <>
       <div className="sm:col-span-2 mt-1 text-[12px] font-semibold uppercase tracking-wide text-muted">Identity</div>
       <Field label="NIN" required error={fe.nin} hint="National Identification Number, 11 digits">
-        <Input name="nin" inputMode="numeric" required pattern="\d{11}" maxLength={11} placeholder="11 digits" defaultValue={v(d, "nin")} />
+        <Input name="nin" inputMode="numeric" required pattern={NIN_PATTERN} maxLength={15} placeholder="11 digits" defaultValue={v(d, "nin")} />
       </Field>
       <Field label="ID you are uploading" required error={fe.id_document_type}>
         <Select name="id_document_type" required defaultValue={v(d, "id_document_type")}><option value="" disabled>Select…</option>{ID_DOCUMENT_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
